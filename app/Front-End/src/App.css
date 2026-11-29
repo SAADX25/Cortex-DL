@@ -1254,6 +1254,20 @@ body {
   transform: translateY(-6px) scale(1.08);
 }
 
+.brand-icon-btn.pinterest {
+  background: #e60023;
+  border-color: #e60023;
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(230, 0, 35, 0.22);
+}
+
+.brand-icon-btn.pinterest:hover {
+  background: #ff1738;
+  border-color: #ff1738;
+  box-shadow: 0 10px 28px rgba(230, 0, 35, 0.42);
+  transform: translateY(-6px) scale(1.08);
+}
+
 .brand-icon-btn.reddit {
   background: #ff4500;
   border-color: #ff4500;

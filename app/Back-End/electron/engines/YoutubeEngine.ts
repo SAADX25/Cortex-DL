@@ -32,7 +32,12 @@ import {
   youtubeDiagnostic,
 } from './ytdlpService'
 import { isYouTubeUrl, youtubeErrorCode } from '../../../Shared/youtubeErrors'
-import { isKickUrl, isThreadsUrl } from '../../../Shared/analysisUrl'
+import { isKickUrl, isPinterestUrl, isThreadsUrl } from '../../../Shared/analysisUrl'
+import {
+  classifyPinterestError,
+  PINTEREST_NETWORK_ERROR_CODE,
+} from '../../../Shared/pinterestErrors'
+import { resolvePinterestUrl } from '../services/pinterestService'
 
 type Profile = 'proAudio' | 'bestVideo' | 'default'
 
@@ -97,6 +102,23 @@ export class YoutubeEngine implements IEngine {
     task.totalBytes = null
     task.downloadedBytes = 0
     const profile = this.selectProfile(task)
+    const isPinterest = isPinterestUrl(task.url)
+    if (isPinterest) {
+      try {
+        task.url = await resolvePinterestUrl(task.url, runtime.abortController.signal)
+      } catch (error) {
+        if (runtime.abortController.signal.aborted) throw error
+        const pinError = classifyPinterestError(error)
+        if (pinError && pinError !== PINTEREST_NETWORK_ERROR_CODE) {
+          return { kind: 'fatal-error', message: pinError }
+        }
+        return {
+          kind: 'retryable-error',
+          message: pinError ?? (error instanceof Error ? error.message : String(error)),
+          delayMs: Math.min(3000 * 2 ** runtime.retries, 60000),
+        }
+      }
+    }
     const publicFirst = isYouTubeUrl(task.url)
     const trimming = Boolean(task.startTime || task.endTime)
     const sectionBounds = trimming ? trimBounds(task) : null
@@ -152,6 +174,19 @@ export class YoutubeEngine implements IEngine {
         }
       }
       return { kind: 'fatal-error', message: youtubeFailure }
+    }
+    if (isPinterest) {
+      const pinFailure = classifyPinterestError(result.stderr)
+      if (pinFailure) {
+        if (pinFailure === PINTEREST_NETWORK_ERROR_CODE) {
+          return {
+            kind: 'retryable-error',
+            message: pinFailure,
+            delayMs: Math.min(3000 * 2 ** runtime.retries, 60000),
+          }
+        }
+        return { kind: 'fatal-error', message: pinFailure }
+      }
     }
     if (publicFirst && /HTTP (?:Error )?403/i.test(result.stderr))
       return { kind: 'fatal-error', message: 'YOUTUBE_FORMATS_RESTRICTED' }
@@ -377,7 +412,7 @@ export class YoutubeEngine implements IEngine {
       for (const line of lines) {
         if (!line.trim()) continue
 
-        if (/subtitle|sub|embed|caption|WARNING|ERROR/i.test(line)) {
+        if (isYouTubeUrl(task.url) && /subtitle|sub|embed|caption|WARNING|ERROR/i.test(line)) {
           youtubeDiagnostic('extractor', { categories: diagnosticCategories(line) })
         }
 
@@ -466,6 +501,14 @@ export class YoutubeEngine implements IEngine {
     return args
   }
 
+  private safeHost(rawUrl: string): string {
+    try {
+      return new URL(rawUrl).hostname.toLowerCase()
+    } catch {
+      return ''
+    }
+  }
+
   private parseHeightFromFormatId(formatId: string | undefined | null): number | null {
     if (!formatId) return null
     const match = /^(\d{2,5})p$/i.exec(formatId.trim())
@@ -483,6 +526,10 @@ export class YoutubeEngine implements IEngine {
   ): string[] {
     const trimming = Boolean(task.startTime || task.endTime)
     const sectionBounds = trimming ? trimBounds(task) : null
+    const isYouTube = isYouTubeUrl(task.url)
+    const isPinterestMedia =
+      isPinterestUrl(task.url) || /(?:^|\.)pinimg\.com$/i.test(this.safeHost(task.url))
+    const needsFragmentRetries = trimming || isKickUrl(task.url) || isPinterestMedia
     // Exact cuts re-encode at cut points via ffmpeg, so cap encoder threads and skip it on live/Kick-from-0 streams.
     const isLiveOrKickZero =
       Boolean(task.isLive) || (isKickUrl(task.url) && sectionBounds?.start === 0)
@@ -498,13 +545,15 @@ export class YoutubeEngine implements IEngine {
 
       '--ignore-config',
       '--retries',
-      trimming || isKickUrl(task.url) ? '3' : '0',
+      needsFragmentRetries ? '3' : '0',
       '--extractor-retries',
-      trimming || isKickUrl(task.url) ? '2' : '0',
+      needsFragmentRetries ? '2' : '0',
       '--fragment-retries',
-      trimming || isKickUrl(task.url) ? '5' : '1',
-      // Skip --continue and chunked HTTP when trimming because ffmpeg section downloads don't support byte-range resume.
-      ...(trimming ? [] : ['--continue', '--throttled-rate', YOUTUBE_THROTTLED_RATE]),
+      needsFragmentRetries ? '5' : '1',
+      // Skip --continue when trimming (ffmpeg sections don't support byte-range resume); only apply YouTube throttling guard on YouTube.
+      ...(trimming
+        ? []
+        : ['--continue', ...(isYouTube ? ['--throttled-rate', YOUTUBE_THROTTLED_RATE] : [])]),
       '--progress-template',
       'download:CORTEX_DL|%(info.format_id)s|%(progress.filename)s|%(progress.downloaded_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s',
       '--progress-template',
@@ -513,11 +562,12 @@ export class YoutubeEngine implements IEngine {
       '--file-access-retries',
       '5',
       '--socket-timeout',
-      trimming || isKickUrl(task.url) ? '20' : '10',
+      needsFragmentRetries ? '20' : '10',
 
       '--concurrent-fragments',
       '6',
-      ...(trimming ? [] : ['--http-chunk-size', '10.0M']),
+      // Chunked HTTP requests work around YouTube stream throttling, but break HLS byte-range fragments (e.g. Pinterest CMAF).
+      ...(!trimming && isYouTube ? ['--http-chunk-size', '10.0M'] : []),
       ...this.buildAuthArgs(task, runtime),
       ...getJsRuntimeArgs(),
     ]

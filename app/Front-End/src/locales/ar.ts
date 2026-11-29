@@ -5,7 +5,7 @@ export const ar: Translations = {
   nav_downloads: 'التنزيلات',
   nav_settings: 'الإعدادات',
   add_title: 'إضافة تنزيل جديد',
-  add_subtitle: 'أدخل رابط الفيديو أو الصوت من يوتيوب، فيسبوك، إنستغرام، أو ثريدز',
+  add_subtitle: 'أدخل رابط الفيديو أو الصوت من يوتيوب، فيسبوك، إنستغرام، ثريدز، أو بنترست',
   url_placeholder: 'الصق رابط أي فيديو أو مقطع صوتي هنا...',
   analyze_btn: 'تحليل الرابط',
   analyzing: 'جاري التحليل...',
@@ -152,6 +152,13 @@ export const ar: Translations = {
   threads_post_unavailable:
     'تعذر الوصول إلى منشور Threads. قد يكون المنشور خاصًا أو محذوفًا أو يتطلب تسجيل الدخول.',
   threads_invalid_url: 'رابط Threads غير صالح. الصق رابط منشور مباشر من Threads.',
+  pinterest_no_media:
+    'هذا المنشور على Pinterest لا يحتوي على فيديو قابل للتنزيل (قد يكون صورة فقط).',
+  pinterest_unavailable:
+    'تعذر الوصول إلى منشور Pinterest. قد يكون محذوفًا أو خاصًا أو الرابط غير متاح.',
+  pinterest_invalid_url:
+    'رابط Pinterest غير صالح. الصق رابط منشور فيديو (Pin) أو لوحة (Board) من Pinterest.',
+  pinterest_network_error: 'تعذر الاتصال بـ Pinterest. تحقق من الشبكة ثم أعد المحاولة.',
   health_title: 'فحص جاهزية التطبيق',
   health_desc: 'يتحقق من المكونات المطلوبة للتحليل والتنزيل على Windows.',
   health_refresh: 'إعادة الفحص',
@@ -642,6 +649,13 @@ export const ar: Translations = {
         YOUTUBE_AUTH_REQUIRED: 'هذا الفيديو يتطلب تسجيل الدخول. اختر ملف فيديو من جهازك.',
         YOUTUBE_NETWORK_ERROR: 'تعذر الاتصال بمصدر الفيديو. تحقق من اتصال الإنترنت.',
         YOUTUBE_RATE_LIMITED: 'مصدر الفيديو قيّد الطلبات مؤقتًا. انتظر قبل المحاولة.',
+        PINTEREST_NO_MEDIA:
+          'هذا المنشور على Pinterest لا يحتوي على فيديو قابل للتنزيل (قد يكون صورة فقط).',
+        PINTEREST_UNAVAILABLE:
+          'تعذر الوصول إلى منشور Pinterest. قد يكون محذوفًا أو خاصًا أو الرابط غير متاح.',
+        PINTEREST_INVALID_URL:
+          'رابط Pinterest غير صالح. الصق رابط منشور فيديو (Pin) أو لوحة (Board) من Pinterest.',
+        PINTEREST_NETWORK_ERROR: 'تعذر الاتصال بـ Pinterest. تحقق من الشبكة ثم أعد المحاولة.',
         LOCAL_SUBTITLES_NOT_INSTALLED: 'نزّل النماذج المختارة أولًا.',
         LOCAL_SUBTITLES_MEMORY: 'اختر نموذج الترجمة 4B لهذا الجهاز.',
         LOCAL_SUBTITLES_DISK_SPACE: 'المساحة المتاحة لا تكفي للنماذج المختارة أو الصوت.',

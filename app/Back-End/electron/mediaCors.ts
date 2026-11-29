@@ -17,6 +17,8 @@ const MEDIA_CORS_WHITELIST = [
   /(^|\.)kick\.com$/i,
   /(^|\.)cloudfront\.net$/i,
   /(^|\.)ttvnw\.net$/i,
+  /(^|\.)pinimg\.com$/i,
+  /(^|\.)pinterest\.com$/i,
 ]
 
 const KICK_MEDIA_HOSTS = [/(^|\.)live-video\.net$/i, /^stream\.kick\.com$/i]

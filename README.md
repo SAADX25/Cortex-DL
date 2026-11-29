@@ -30,7 +30,7 @@
 
 ## Features
 
-- **Multi-Platform Downloads** — YouTube, YouTube Music, Threads, Instagram, Facebook, Reddit, X, TikTok, Kick, HLS streams, and direct links.
+- **Multi-Platform Downloads** — YouTube, YouTube Music, Threads, Pinterest, Instagram, Facebook, Reddit, X, TikTok, Kick, HLS streams, and direct links.
 - **Full Format & Quality Control** — Select resolutions, convert video/audio formats, trim visually, and queue playlists or batches with pause/resume.
 - **Built-In Media Player & Library** — Play files in-app or in a floating window, edit embedded cover artwork, and organize local media.
 - **Local Subtitles Studio** — Generate, translate, review, export, and embed subtitles offline.

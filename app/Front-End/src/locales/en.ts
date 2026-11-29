@@ -5,7 +5,8 @@ export const en: Translations = {
   nav_downloads: 'Downloads',
   nav_settings: 'Settings',
   add_title: 'Add New Download',
-  add_subtitle: 'Enter video or audio link from YouTube, Facebook, Instagram, or Threads',
+  add_subtitle:
+    'Enter video or audio link from YouTube, Facebook, Instagram, Threads, or Pinterest',
   url_placeholder: 'Drop any video or audio link here...',
   analyze_btn: 'Analyze Link',
   analyzing: 'Analyzing...',
@@ -156,6 +157,12 @@ export const en: Translations = {
   threads_post_unavailable:
     'Could not access this Threads post. It may be private, deleted, or require login.',
   threads_invalid_url: 'Invalid Threads link. Please paste a direct Threads post URL.',
+  pinterest_no_media:
+    'This Pinterest pin does not contain a downloadable video (it may be an image-only pin).',
+  pinterest_unavailable:
+    'Could not access this Pinterest pin. It may be deleted, private, or unavailable.',
+  pinterest_invalid_url: 'Invalid Pinterest link. Please paste a Pinterest video pin or board URL.',
+  pinterest_network_error: 'Could not reach Pinterest. Check your connection and try again.',
   health_title: 'App readiness',
   health_desc: 'Checks the components required for Windows analysis and downloads.',
   health_refresh: 'Run again',
@@ -651,6 +658,13 @@ export const en: Translations = {
         YOUTUBE_AUTH_REQUIRED: 'This video requires sign-in. Choose a local video file instead.',
         YOUTUBE_NETWORK_ERROR: 'Could not reach the video provider. Check your connection.',
         YOUTUBE_RATE_LIMITED: 'The video provider limited requests. Wait before retrying.',
+        PINTEREST_NO_MEDIA:
+          'This Pinterest pin does not contain a downloadable video (it may be an image-only pin).',
+        PINTEREST_UNAVAILABLE:
+          'Could not access this Pinterest pin. It may be deleted, private, or unavailable.',
+        PINTEREST_INVALID_URL:
+          'Invalid Pinterest link. Please paste a Pinterest video pin or board URL.',
+        PINTEREST_NETWORK_ERROR: 'Could not reach Pinterest. Check your connection and try again.',
         LOCAL_SUBTITLES_NOT_INSTALLED: 'Download the selected models first.',
         LOCAL_SUBTITLES_MEMORY: 'Select the 4B translation model for this computer.',
         LOCAL_SUBTITLES_DISK_SPACE: 'Not enough free disk space for the selected models or audio.',

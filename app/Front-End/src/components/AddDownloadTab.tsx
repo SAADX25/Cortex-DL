@@ -22,6 +22,7 @@ import UrlInputBar from './UrlInputBar'
 import SmartImage from './SmartImage'
 import { YouTubeMusicIcon } from './icons/YouTubeMusicIcon'
 import { ThreadsIcon } from './icons/ThreadsIcon'
+import { PinterestIcon } from './icons/PinterestIcon'
 import { variantLabel } from '../lib/variantLabel'
 import { MAX_BATCH_ITEMS } from '../constants/limits'
 import { useUIStore } from '../stores/useUIStore'
@@ -674,6 +675,14 @@ const AddDownloadTab: React.FC = () => {
             aria-label="Threads"
           >
             <ThreadsIcon size={20} />
+          </button>
+          <button
+            className="brand-icon-btn pinterest"
+            onClick={() => onOpenExternal('https://www.pinterest.com')}
+            title="Pinterest"
+            aria-label="Pinterest"
+          >
+            <PinterestIcon size={20} />
           </button>
           <button
             className="brand-icon-btn reddit"

@@ -18,6 +18,7 @@ import {
   AUDIO_FORMATS,
 } from './types'
 import { updateTaskProgress } from '../../Shared/progressModel'
+import { isPinterestUrl } from '../../Shared/analysisUrl'
 import { trimBounds } from './services/mediaService'
 import { finalizeDownload } from './download/finalizer'
 import { removeTaskTempFragments } from './download/tempCleanup'
@@ -592,6 +593,7 @@ export class DownloadManager {
     const low = url.toLowerCase()
     if (isM3u8Url(url)) return 'ffmpeg'
     if (
+      isPinterestUrl(url) ||
       low.includes('youtube.com') ||
       low.includes('youtu.be') ||
       low.includes('facebook.com') ||

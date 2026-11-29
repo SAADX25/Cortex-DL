@@ -30,7 +30,9 @@ import {
 } from '../../../Shared/subtitleCues'
 import { startTranslator } from './translator'
 import { youtubeErrorCode } from '../../../Shared/youtubeErrors'
-import { isThreadsUrl } from '../../../Shared/analysisUrl'
+import { pinterestErrorCode } from '../../../Shared/pinterestErrors'
+import { isPinterestUrl, isThreadsUrl } from '../../../Shared/analysisUrl'
+import { resolvePinterestUrl } from '../services/pinterestService'
 import { resolveThreadsMedia, selectThreadsDownloadPlan } from '../services/threadsService'
 import { detectNvidiaGpu, selectVulkanDevice, translationGpuLayers } from './gpu'
 
@@ -65,7 +67,8 @@ export class LocalSubtitleService {
           stage: controller.signal.aborted ? 'canceled' : 'error',
           error: controller.signal.aborted
             ? undefined
-            : (youtubeErrorCode(error) ??
+            : (pinterestErrorCode(error) ??
+              youtubeErrorCode(error) ??
               (error instanceof Error ? error.message : 'Local subtitles failed')),
           progress: null,
         }
@@ -185,6 +188,9 @@ export class LocalSubtitleService {
             ])
             input = wavTarget
           } else {
+            if (isPinterestUrl(input)) {
+              input = await resolvePinterestUrl(input, signal)
+            }
             await ensureEnginesReady(['yt-dlp', 'deno'])
             await checkJsRuntime()
             signal.throwIfAborted()

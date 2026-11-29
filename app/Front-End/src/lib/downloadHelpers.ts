@@ -1,4 +1,5 @@
-// Engine routing heuristics and user-facing IPC error normalization for YouTube, Threads, and Electron.
+// Engine routing heuristics and user-facing IPC error normalization for YouTube, Threads, Pinterest, and Electron.
+import { isPinterestUrl } from '../../../Shared/analysisUrl'
 import {
   getErrorText,
   youtubeErrorCode,
@@ -12,9 +13,17 @@ import {
   THREADS_POST_UNAVAILABLE_CODE,
   THREADS_INVALID_URL_CODE,
 } from '../../../Shared/threadsErrors'
+import {
+  pinterestErrorCode,
+  PINTEREST_NO_MEDIA_CODE,
+  PINTEREST_UNAVAILABLE_CODE,
+  PINTEREST_INVALID_URL_CODE,
+  PINTEREST_NETWORK_ERROR_CODE,
+} from '../../../Shared/pinterestErrors'
 import { type Translations } from '../translations'
 
 export function isYtdlpUrl(url: string): boolean {
+  if (isPinterestUrl(url)) return true
   const lowUrl = url.toLowerCase()
   if (
     lowUrl.includes('youtube.com') ||
@@ -55,6 +64,10 @@ type ProviderMessages = Pick<
   | 'threads_no_media'
   | 'threads_post_unavailable'
   | 'threads_invalid_url'
+  | 'pinterest_no_media'
+  | 'pinterest_unavailable'
+  | 'pinterest_invalid_url'
+  | 'pinterest_network_error'
 >
 
 export function youtubeErrorMessage(
@@ -106,6 +119,30 @@ export function threadsErrorMessage(
   }
 }
 
+export function pinterestErrorMessage(
+  error: unknown,
+  messages: Pick<
+    ProviderMessages,
+    | 'pinterest_no_media'
+    | 'pinterest_unavailable'
+    | 'pinterest_invalid_url'
+    | 'pinterest_network_error'
+  >,
+): string | null {
+  switch (pinterestErrorCode(error)) {
+    case PINTEREST_NO_MEDIA_CODE:
+      return messages.pinterest_no_media
+    case PINTEREST_UNAVAILABLE_CODE:
+      return messages.pinterest_unavailable
+    case PINTEREST_INVALID_URL_CODE:
+      return messages.pinterest_invalid_url
+    case PINTEREST_NETWORK_ERROR_CODE:
+      return messages.pinterest_network_error
+    default:
+      return null
+  }
+}
+
 export function normalizeIpcError(
   error: unknown,
   fallback: string,
@@ -113,6 +150,8 @@ export function normalizeIpcError(
 ): string {
   const rawMessage = getErrorText(error)
   if (rawMessage.includes('DOWNLOAD_RETRY_REQUIRED')) return messages.download_retry_required
+  const pinterestMessage = pinterestErrorMessage(error, messages)
+  if (pinterestMessage) return pinterestMessage
   const youtubeMessage = youtubeErrorMessage(error, messages)
   if (youtubeMessage) return youtubeMessage
   const threadsMessage = threadsErrorMessage(error, messages)

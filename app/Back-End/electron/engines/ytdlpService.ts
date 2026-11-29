@@ -28,7 +28,8 @@ import {
   extractAnalysis,
   fetchBoundedJson,
 } from '../services/analysisService'
-import { normalizeAnalysisUrl } from '../../../Shared/analysisUrl'
+import { isPinterestUrl, normalizeAnalysisUrl } from '../../../Shared/analysisUrl'
+import { classifyPinterestError, PINTEREST_NO_MEDIA_CODE } from '../../../Shared/pinterestErrors'
 import {
   extractPreview,
   extractPreviewStreams,
@@ -300,6 +301,10 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
     if (isYouTubeUrl(url) && youtubeErrorCode(error) && !isYouTubeAuthRequiredError(error))
       throw new Error(youtubeErrorCode(error)!)
     if (isYouTubeUrl(url) && isYouTubeAuthRequiredError(error)) throw new YouTubeAuthRequiredError()
+    if (!signal.aborted && isPinterestUrl(url)) {
+      const pinError = classifyPinterestError(error)
+      if (pinError) throw new Error(pinError)
+    }
     if (!signal.aborted && /Unsupported URL|no suitable extractor/i.test(getErrorText(error)))
       return { kind: 'unknown' }
     throw error
@@ -312,6 +317,7 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
 
   if (info._type === 'playlist') {
     const items = (info.entries || [])
+      .filter(Boolean)
       .map((entry: any) => {
         let thumbnail = entry.thumbnail
         if (!thumbnail && entry.thumbnails && entry.thumbnails.length > 0) {
@@ -343,20 +349,23 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
     return result
   }
 
+  // Keep progressive/audio formats whose codec metadata yt-dlp omits (e.g. Pinterest V_720P MP4 and HLS audio tracks).
+  const hasVideoStream = (f: any): boolean =>
+    (typeof f.vcodec === 'string' && f.vcodec !== 'none') ||
+    (f.vcodec !== 'none' && typeof f.video_ext === 'string' && f.video_ext !== 'none')
+  const hasAudioStream = (f: any): boolean =>
+    (typeof f.acodec === 'string' && f.acodec !== 'none') ||
+    (f.acodec !== 'none' && typeof f.audio_ext === 'string' && f.audio_ext !== 'none')
+
   const formats = (info.formats || [])
-    .filter(
-      (f: any) =>
-        !f.has_drm &&
-        ((typeof f.vcodec === 'string' && f.vcodec !== 'none') ||
-          (typeof f.acodec === 'string' && f.acodec !== 'none')),
-    )
+    .filter((f: any) => !f.has_drm && (hasVideoStream(f) || hasAudioStream(f)))
     .map((f: any) => ({
       formatId: f.format_id,
       ext: f.ext,
       protocol: typeof f.protocol === 'string' ? f.protocol : undefined,
       vcodec: f.vcodec,
       acodec: f.acodec,
-      resolution: f.resolution || (f.vcodec !== 'none' ? `${f.width}x${f.height}` : 'audio only'),
+      resolution: f.resolution || (hasVideoStream(f) ? `${f.width}x${f.height}` : 'audio only'),
       filesize: f.filesize || f.filesize_approx || null,
       description:
         `${f.format_note || ''} ${f.fps ? f.fps + 'fps' : ''} ${f.tbr ? Math.round(f.tbr) + 'kbps' : ''} ${f.vcodec !== 'none' && f.acodec !== 'none' ? '(Muxed)' : ''}`.trim(),
@@ -367,6 +376,10 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
     }))
 
     .sort((a: any, b: any) => b.height - a.height || b.tbr - a.tbr)
+
+  if (isPinterestUrl(url) && formats.length === 0) {
+    throw new Error(PINTEREST_NO_MEDIA_CODE)
+  }
 
   let thumbnail = info.thumbnail
   if (!thumbnail && info.thumbnails && info.thumbnails.length > 0) {

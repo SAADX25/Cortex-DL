@@ -145,6 +145,10 @@ export interface Translations {
   threads_no_media: string
   threads_post_unavailable: string
   threads_invalid_url: string
+  pinterest_no_media: string
+  pinterest_unavailable: string
+  pinterest_invalid_url: string
+  pinterest_network_error: string
   health_title: string
   health_desc: string
   health_refresh: string

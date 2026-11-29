@@ -5,25 +5,25 @@
   "packages": [
     {
       "name": "yt-dlp",
-      "version": "2026.08.19",
-      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp.exe",
-      "sha256": "66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3e7a",
+      "version": "2026.11.23",
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe",
+      "sha256": "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c",
       "license": "Unlicense and bundled dependency licenses",
       "engines": [
         {
           "name": "yt-dlp",
           "filename": "yt-dlp.exe",
           "minimum": "2026.06.09",
-          "version": "2026.08.19",
+          "version": "2026.11.23",
           "architecture": "x64"
         }
       ]
     },
     {
       "name": "FFmpeg",
-      "version": "9.0.2",
-      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build.zip",
-      "sha256": "759d0a9831c436a0eb331ad36f236c06cb04aaa0005da46571f0e9d3d9206f6b",
+      "version": "9.1",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip",
+      "sha256": "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48",
       "license": "GPL-3.0-or-later; corresponding sources required before distribution",
       "engines": [
         {
@@ -31,29 +31,29 @@
           "filename": "ffmpeg.exe",
           "minimum": "6.0.0",
           "architecture": "x64",
-          "version": "9.0.2"
+          "version": "9.1"
         },
         {
           "name": "ffprobe",
           "filename": "ffprobe.exe",
           "minimum": "6.0.0",
           "architecture": "x64",
-          "version": "9.0.2"
+          "version": "9.1"
         }
       ]
     },
     {
       "name": "Deno",
-      "version": "2.9.4",
-      "url": "https://github.com/denoland/deno/releases/download/v2.9.4/deno-x86_64-pc-windows-msvc.zip",
-      "sha256": "68ed08b05c56cf887e9aa509947dc3f468f7e12f47a13e5c1abd51d46d1453ef",
+      "version": "2.9.8",
+      "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip",
+      "sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf",
       "license": "MIT and bundled dependency licenses",
       "engines": [
         {
           "name": "deno",
           "filename": "deno.exe",
           "minimum": "2.3.0",
-          "version": "2.9.4",
+          "version": "2.9.8",
           "architecture": "x64"
         }
       ]
@@ -62,18 +62,18 @@
   "notices": [
     {
       "filename": "DENO-LICENSE.txt",
-      "url": "https://raw.githubusercontent.com/denoland/deno/v2.9.4/LICENSE.md",
+      "url": "https://raw.githubusercontent.com/denoland/deno/v2.9.8/LICENSE.md",
       "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588"
     },
     {
       "filename": "YTDLP-LICENSE.txt",
-      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.08.19/LICENSE",
+      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.11.23/LICENSE",
       "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
     },
     {
       "filename": "YTDLP-LICENSES.txt",
-      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.08.19/THIRD_PARTY_LICENSES.txt",
-      "sha256": "472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7"
+      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.11.23/THIRD_PARTY_LICENSES.txt",
+      "sha256": "510233b06ab5222b087d3384ac82ee3f369fde9991fb71e08175d88b72383584"
     }
   ]
 }

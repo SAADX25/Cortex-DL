@@ -4,7 +4,13 @@ import log from 'electron-log'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
-import { isThreadsUrl, normalizeAnalysisUrl, youtubeVideoId } from '../../../Shared/analysisUrl'
+import {
+  isPinterestUrl,
+  isThreadsUrl,
+  normalizeAnalysisUrl,
+  youtubeVideoId,
+} from '../../../Shared/analysisUrl'
+import { PINTEREST_INVALID_URL_CODE } from '../../../Shared/pinterestErrors'
 import { extractAndSaveComments } from '../commentsExtractor'
 import {
   analyzeWithYtdlp,
@@ -14,6 +20,11 @@ import {
 } from '../engines/ytdlpService'
 import { analyzeUrlForHls } from '../hls'
 import { analysisTiming, fetchBoundedJson, isDirectMedia } from '../services/analysisService'
+import {
+  getPinterestDirectStreamUrl,
+  getPinterestPreviewStreams,
+  resolvePinterestUrl,
+} from '../services/pinterestService'
 import {
   analyzeThreadsUrl,
   getThreadsDirectStreamUrl,
@@ -112,6 +123,13 @@ export function registerAnalysisIpcHandlers(deps: IpcDependencies): void {
         analysisTiming('totalAnalysisMs', start)
         return result
       }
+      if (isPinterestUrl(url)) {
+        const resolvedUrl = await resolvePinterestUrl(url, controller.signal)
+        const result = await analyzeWithYtdlp(resolvedUrl, controller.signal)
+        analysisTiming('totalAnalysisMs', start)
+        if (result.kind === 'unknown') throw new Error(PINTEREST_INVALID_URL_CODE)
+        return result
+      }
       if (await isDirectMedia(url, controller.signal)) return { kind: 'direct' }
       const hlsResult = await analyzeUrlForHls(url, controller.signal)
       if (hlsResult.kind !== 'unknown' && hlsResult.kind !== 'direct') return hlsResult
@@ -159,6 +177,7 @@ export function registerAnalysisIpcHandlers(deps: IpcDependencies): void {
         track: (stop: () => void) => trackMediaProcess(previewSession, 'probe', stop),
       }
       if (isThreadsUrl(url)) return getThreadsPreviewStreams(url, previewOptions)
+      if (isPinterestUrl(url)) return getPinterestPreviewStreams(url, previewOptions)
       return getTrimPreviewStreams(url, previewOptions)
     },
   )
@@ -180,9 +199,9 @@ export function registerAnalysisIpcHandlers(deps: IpcDependencies): void {
               track: (stop: () => void) => trackMediaProcess(previewSession, 'probe', stop),
             }
           : {}
-        return isThreadsUrl(url)
-          ? await getThreadsDirectStreamUrl(url, previewOptions)
-          : await getDirectStreamUrl(url, previewOptions)
+        if (isThreadsUrl(url)) return await getThreadsDirectStreamUrl(url, previewOptions)
+        if (isPinterestUrl(url)) return await getPinterestDirectStreamUrl(url, previewOptions)
+        return await getDirectStreamUrl(url, previewOptions)
       } catch (err) {
         log.error('[IPC] get-direct-stream-url error:', err)
         throw err
