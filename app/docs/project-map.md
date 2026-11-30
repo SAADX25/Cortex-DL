@@ -472,6 +472,6 @@ Run `npm test` from the root for all suites, `npm run check` for TypeScript, lin
 | `app/release/<version>/` | Installer, update metadata and unpacked app. |
 | `app/smoke-results/`, `app/installer-validation/` | Test output and isolated installer fixtures. |
 
-These are separate from tracked source. `app/build/` contains installer source and must stay in the project. Runtime user data lives outside the repository; see [README](../../README.md#builds-and-local-data).
+These are separate from tracked source. `app/build/` contains installer source and must stay in the project. Runtime user data lives outside the repository; see [development.md](development.md#startup-and-engine-provisioning).
 
 [Platforms guide](platforms-guide.md) · [Development guide](development.md) · [Contributing](../../CONTRIBUTING.md)
