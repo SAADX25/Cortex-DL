@@ -19,7 +19,7 @@ suite('Threads URL and extraction', test => {
     parseDashManifest,
     parseThreadsHtml,
     selectThreadsDownloadPlan,
-  } = require('../Back-End/electron/services/threadsService.ts')
+  } = require('../Back-End/electron/platforms/threads/service.ts')
   const {
     isYtdlpUrl,
     threadsErrorMessage,
@@ -329,7 +329,7 @@ suite('Threads download integration', test => {
           }),
         },
       }
-    if (request === './paths' || request === '../paths')
+    if (request.endsWith('/paths'))
       return {
         getBinaryPath: name => path.join(process.cwd(), 'engine-baseline', name + '.exe'),
         getBinDirectory: () => path.join(process.cwd(), 'engine-baseline'),

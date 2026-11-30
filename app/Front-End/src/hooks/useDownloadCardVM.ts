@@ -4,11 +4,7 @@ import { useTask } from '../stores/downloadStore'
 import { type Language, translations } from '../translations'
 import { getProgressView } from '../../../Shared/progressModel'
 import { type DownloadPhase } from '../../../Shared/types'
-import {
-  youtubeErrorMessage,
-  threadsErrorMessage,
-  pinterestErrorMessage,
-} from '../lib/downloadHelpers'
+import { platformErrorMessage } from '../platforms/errors'
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '-'
@@ -198,12 +194,7 @@ export function useDownloadCardVM(opts: UseDownloadCardVMOptions): DownloadCardV
       sizeLabel,
       speedLabel,
       etaLabel,
-      errorMessage:
-        pinterestErrorMessage(task.errorMessage, t) ??
-        youtubeErrorMessage(task.errorMessage, t) ??
-        threadsErrorMessage(task.errorMessage, t) ??
-        task.errorMessage ??
-        null,
+      errorMessage: platformErrorMessage(task.errorMessage, t) ?? task.errorMessage ?? null,
       showPause,
       showResume,
       showCancel,

@@ -1,5 +1,6 @@
 // Resilient thumbnail image with optional blurred backdrop, Meta CDN proxy fallback, and inline SVG fallback.
 import React, { useState, useEffect, useRef } from 'react'
+import { needsThumbnailProxy } from '../../../Shared/platforms'
 import { buildMediaUrl, useMediaEndpoint } from '../lib/mediaEndpoint'
 
 const THUMB_FALLBACK_DATA_URI =
@@ -11,14 +12,6 @@ interface SmartImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   withBlurBg?: boolean
 
   bgClassName?: string
-}
-
-function isMetaCdnUrl(raw: string): boolean {
-  try {
-    return /(?:cdninstagram|instagram|fbcdn)\./i.test(new URL(raw, window.location.href).hostname)
-  } catch {
-    return false
-  }
 }
 
 const SmartImage: React.FC<SmartImageProps> = ({
@@ -53,8 +46,13 @@ const SmartImage: React.FC<SmartImageProps> = ({
   const finalSrc = (resolved.source === src ? resolved.image : src) || THUMB_FALLBACK_DATA_URI
   const onImageError = () => {
     const owned = generation.current
-    // Meta CDN thumbnails often block direct renderer requests; retry once via the main-process proxy first.
-    if (src && isMetaCdnUrl(src) && mediaEndpoint && !proxyAttempt.current) {
+    // Platform CDNs that block direct renderer requests (e.g. Meta) retry once via the main-process proxy first.
+    if (
+      src &&
+      needsThumbnailProxy(src, window.location.href) &&
+      mediaEndpoint &&
+      !proxyAttempt.current
+    ) {
       proxyAttempt.current = true
       void window.cortexDl
         .fetchThumbnail(src)

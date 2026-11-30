@@ -52,7 +52,7 @@ suite('Audit hardening: security, reliability, and store invariants', test => {
   const { DirectEngine } = require('../Back-End/electron/engines/DirectEngine.ts')
   const { createAppUpdateController } = require('../Back-End/electron/services/updateService.ts')
   const { redact } = require('../Back-End/electron/diagnostics.ts')
-  const { decodeXmlEntities } = require('../Back-End/electron/services/threadsManifest.ts')
+  const { decodeXmlEntities } = require('../Back-End/electron/platforms/threads/manifest.ts')
 
   test('ipcSecurity blocks UNC paths, malformed sessions, and wrong arg counts', () => {
     for (const channel of [

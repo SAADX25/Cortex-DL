@@ -1,39 +1,16 @@
-// Session webRequest hooks for Kick HLS Referer headers and CORS overrides on whitelisted media CDNs
+// Session webRequest hooks applying per-platform media headers and CORS overrides from Shared/platforms.
 import type { Session } from 'electron'
-
-const MEDIA_CORS_WHITELIST = [
-  /(^|\.)googlevideo\.com$/i,
-  /(^|\.)youtube\.com$/i,
-  /(^|\.)ytimg\.com$/i,
-  /(^|\.)fbcdn\.net$/i,
-  /(^|\.)cdninstagram\.com$/i,
-  /(^|\.)instagram\.com$/i,
-  /(^|\.)twimg\.com$/i,
-  /(^|\.)akamaihd\.net$/i,
-  /(^|\.)akamaized\.net$/i,
-  /(^|\.)tiktokcdn\.com$/i,
-  /(^|\.)vimeocdn\.com$/i,
-  /(^|\.)live-video\.net$/i,
-  /(^|\.)kick\.com$/i,
-  /(^|\.)cloudfront\.net$/i,
-  /(^|\.)ttvnw\.net$/i,
-  /(^|\.)pinimg\.com$/i,
-  /(^|\.)pinterest\.com$/i,
-]
-
-const KICK_MEDIA_HOSTS = [/(^|\.)live-video\.net$/i, /^stream\.kick\.com$/i]
+import { getPlatformMediaHeaders, isAllowedMediaCorsHost } from '../../Shared/platforms'
 
 export function installMediaSessionHeaders(targetSession: Session): void {
-  // Kick HLS CDNs reject playback without kick.com Referer/Origin headers.
+  // Apply required Referer/Origin headers for platform media CDNs (e.g. Kick HLS).
   targetSession.webRequest.onBeforeSendHeaders((details, callback) => {
     try {
       if (details.url.startsWith('http')) {
         const { hostname } = new URL(details.url)
-        if (KICK_MEDIA_HOSTS.some(re => re.test(hostname))) {
-          const headers = { ...details.requestHeaders }
-          headers['Referer'] = 'https://kick.com/'
-          headers['Origin'] = 'https://kick.com'
-          return callback({ requestHeaders: headers })
+        const extraHeaders = getPlatformMediaHeaders(hostname)
+        if (extraHeaders) {
+          return callback({ requestHeaders: { ...details.requestHeaders, ...extraHeaders } })
         }
       }
     } catch {
@@ -48,8 +25,7 @@ export function installMediaSessionHeaders(targetSession: Session): void {
       const rawUrl = details.url
       if (!rawUrl.startsWith('http')) return callback({ responseHeaders: details.responseHeaders })
       const { hostname } = new URL(rawUrl)
-      const allowed = MEDIA_CORS_WHITELIST.some(re => re.test(hostname))
-      if (allowed) {
+      if (isAllowedMediaCorsHost(hostname)) {
         const headers: Record<string, string[]> = {}
         for (const [key, value] of Object.entries(details.responseHeaders ?? {})) {
           if (key.toLowerCase() === 'access-control-allow-origin') continue

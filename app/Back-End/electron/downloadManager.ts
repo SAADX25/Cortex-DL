@@ -18,7 +18,7 @@ import {
   AUDIO_FORMATS,
 } from './types'
 import { updateTaskProgress } from '../../Shared/progressModel'
-import { isPinterestUrl } from '../../Shared/analysisUrl'
+import { isYtdlpPlatformUrl } from '../../Shared/platforms'
 import { trimBounds } from './services/mediaService'
 import { finalizeDownload } from './download/finalizer'
 import { removeTaskTempFragments } from './download/tempCleanup'
@@ -590,24 +590,8 @@ export class DownloadManager {
   }
 
   private detectEngine(url: string, targetFormat?: TargetFormat): DownloadEngine {
-    const low = url.toLowerCase()
     if (isM3u8Url(url)) return 'ffmpeg'
-    if (
-      isPinterestUrl(url) ||
-      low.includes('youtube.com') ||
-      low.includes('youtu.be') ||
-      low.includes('facebook.com') ||
-      low.includes('instagram.com') ||
-      low.includes('threads.com') ||
-      low.includes('threads.net') ||
-      low.includes('kick.com') ||
-      low.includes('twitch.tv') ||
-      low.includes('reddit.com') ||
-      low.includes('twitter.com') ||
-      low.includes('x.com') ||
-      low.includes('tiktok.com')
-    )
-      return 'ytdlp'
+    if (isYtdlpPlatformUrl(url)) return 'ytdlp'
 
     if (targetFormat && AUDIO_FORMATS.includes(targetFormat as AudioFormat)) {
       return 'ffmpeg'

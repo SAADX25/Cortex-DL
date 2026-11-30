@@ -1,20 +1,18 @@
 // Scrapes Threads SSR payloads and DASH manifests to analyze posts, carousels, and preview/download streams.
 import log from 'electron-log'
-import { type AnalyzeResult, type TargetFormat, type YtdlpFormat } from '../types'
-import { isAudioFormat } from './mediaService'
-import { AnalysisCoordinator } from './analysisService'
+import { type AnalyzeResult, type TargetFormat, type YtdlpFormat } from '../../types'
+import { isAudioFormat } from '../../services/mediaService'
+import { AnalysisCoordinator } from '../../services/analysisService'
+import { normalizeAnalysisUrl } from '../../../../Shared/platforms'
 import {
   isThreadsUrl,
-  normalizeAnalysisUrl,
   threadsCarouselIndex,
   threadsPostCode,
-} from '../../../Shared/analysisUrl'
-import {
   THREADS_INVALID_URL_CODE,
   THREADS_NO_MEDIA_CODE,
   THREADS_POST_UNAVAILABLE_CODE,
-} from '../../../Shared/threadsErrors'
-import { type PreviewExtractionOptions, type PreviewStreams } from './thumbnailService'
+} from '../../../../Shared/platforms/threads'
+import { type PreviewExtractionOptions, type PreviewStreams } from '../../services/thumbnailService'
 import {
   decodeXmlEntities,
   isHttpStreamUrl,
@@ -27,7 +25,7 @@ import {
   type ThreadsExtractionResult,
   type ThreadsResolvedMedia,
   type ThreadsStreamFormat,
-} from './threadsManifest'
+} from './manifest'
 
 export {
   decodeXmlEntities,

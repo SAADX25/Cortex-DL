@@ -29,11 +29,10 @@ import {
   validateCues,
 } from '../../../Shared/subtitleCues'
 import { startTranslator } from './translator'
-import { youtubeErrorCode } from '../../../Shared/youtubeErrors'
-import { pinterestErrorCode } from '../../../Shared/pinterestErrors'
-import { isPinterestUrl, isThreadsUrl } from '../../../Shared/analysisUrl'
-import { resolvePinterestUrl } from '../services/pinterestService'
-import { resolveThreadsMedia, selectThreadsDownloadPlan } from '../services/threadsService'
+import { youtubeErrorCode } from '../../../Shared/platforms/youtube'
+import { pinterestErrorCode } from '../../../Shared/platforms/pinterest'
+import { isPinterestUrl, isThreadsUrl } from '../../../Shared/platforms'
+import { resolvePinterestUrl, resolveThreadsMedia, selectThreadsDownloadPlan } from '../platforms'
 import { detectNvidiaGpu, selectVulkanDevice, translationGpuLayers } from './gpu'
 
 export class LocalSubtitleService {

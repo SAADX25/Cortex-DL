@@ -9,18 +9,18 @@ import {
   type EngineContext,
   type EngineResult,
   type TaskRuntime,
-} from '../types'
-import { type IEngine } from './IEngine'
-import { ensureEnginesReady } from './engineManager'
-import { runMediaProcess } from '../services/mediaService'
+} from '../../types'
+import { type IEngine } from '../../engines/IEngine'
+import { ensureEnginesReady } from '../../engines/engineManager'
+import { runMediaProcess } from '../../services/mediaService'
 import {
   resolveThreadsMedia,
   selectThreadsDownloadPlan,
   THREADS_REQUEST_HEADERS,
   type ThreadsStreamFormat,
-} from '../services/threadsService'
-import { threadsErrorCode } from '../../../Shared/threadsErrors'
-import { computeSpeed, nowMs } from '../utils'
+} from './service'
+import { threadsErrorCode } from '../../../../Shared/platforms/threads'
+import { computeSpeed, nowMs } from '../../utils'
 
 const STREAM_TIMEOUT_MS = 30_000
 const STALL_TIMEOUT_MS = 60_000

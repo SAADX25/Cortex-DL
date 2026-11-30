@@ -4,13 +4,7 @@ import log from 'electron-log'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
-import {
-  isPinterestUrl,
-  isThreadsUrl,
-  normalizeAnalysisUrl,
-  youtubeVideoId,
-} from '../../../Shared/analysisUrl'
-import { PINTEREST_INVALID_URL_CODE } from '../../../Shared/pinterestErrors'
+import { normalizeAnalysisUrl } from '../../../Shared/platforms'
 import { extractAndSaveComments } from '../commentsExtractor'
 import {
   analyzeWithYtdlp,
@@ -19,17 +13,14 @@ import {
   getTrimPreviewStreams,
 } from '../engines/ytdlpService'
 import { analyzeUrlForHls } from '../hls'
-import { analysisTiming, fetchBoundedJson, isDirectMedia } from '../services/analysisService'
 import {
-  getPinterestDirectStreamUrl,
-  getPinterestPreviewStreams,
-  resolvePinterestUrl,
-} from '../services/pinterestService'
-import {
-  analyzeThreadsUrl,
-  getThreadsDirectStreamUrl,
-  getThreadsPreviewStreams,
-} from '../services/threadsService'
+  analyzePlatformUrl,
+  fetchYouTubeDislikes,
+  fetchYouTubeOembedPreview,
+  getPlatformDirectStreamUrl,
+  getPlatformPreviewStreams,
+} from '../platforms'
+import { analysisTiming, isDirectMedia } from '../services/analysisService'
 import { ThumbnailCache } from '../services/thumbnailService'
 import type { IpcDependencies } from './handlers'
 
@@ -101,49 +92,31 @@ export function registerAnalysisIpcHandlers(deps: IpcDependencies): void {
       }
     }
 
-    const videoId = youtubeVideoId(url)
     analysisTiming('providerDetectionMs', start)
     const enrichment: Promise<unknown>[] = []
-    if (id && videoId && !['list', 'list_id'].some(param => new URL(url).searchParams.has(param))) {
-      enrichment.push(
-        fetchBoundedJson(
-          `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
-          controller.signal,
-        )
-          .then(data => {
-            if (typeof data.title === 'string') send('preview', { title: data.title })
-          })
-          .catch(() => {}),
+    if (id) {
+      const previewTask = fetchYouTubeOembedPreview(url, controller.signal, title =>
+        send('preview', { title }),
       )
+      if (previewTask) enrichment.push(previewTask)
     }
 
     try {
-      if (isThreadsUrl(url)) {
-        const result = await analyzeThreadsUrl(url, controller.signal)
+      const platformResult = await analyzePlatformUrl(url, controller.signal)
+      if (platformResult) {
         analysisTiming('totalAnalysisMs', start)
-        return result
-      }
-      if (isPinterestUrl(url)) {
-        const resolvedUrl = await resolvePinterestUrl(url, controller.signal)
-        const result = await analyzeWithYtdlp(resolvedUrl, controller.signal)
-        analysisTiming('totalAnalysisMs', start)
-        if (result.kind === 'unknown') throw new Error(PINTEREST_INVALID_URL_CODE)
-        return result
+        return platformResult
       }
       if (await isDirectMedia(url, controller.signal)) return { kind: 'direct' }
       const hlsResult = await analyzeUrlForHls(url, controller.signal)
       if (hlsResult.kind !== 'unknown' && hlsResult.kind !== 'direct') return hlsResult
       const result = await analyzeWithYtdlp(url, controller.signal)
       analysisTiming('totalAnalysisMs', start)
-      if (id && videoId && result.kind === 'ytdlp') {
-        const base = process.env.RYD_API_URL || 'https://returnyoutubedislikeapi.com/votes?videoId='
-        enrichment.push(
-          fetchBoundedJson(`${base}${videoId}`, controller.signal, 2000)
-            .then(data => {
-              if (typeof data.dislikes === 'number') send('enrichment', { dislikes: data.dislikes })
-            })
-            .catch(() => {}),
+      if (id && result.kind === 'ytdlp') {
+        const dislikesTask = fetchYouTubeDislikes(url, controller.signal, dislikes =>
+          send('enrichment', { dislikes }),
         )
+        if (dislikesTask) enrichment.push(dislikesTask)
       }
       return result.kind === 'unknown' ? hlsResult : result
     } catch (error) {
@@ -176,8 +149,8 @@ export function registerAnalysisIpcHandlers(deps: IpcDependencies): void {
         isClosed: () => isMediaSessionClosed(previewSession),
         track: (stop: () => void) => trackMediaProcess(previewSession, 'probe', stop),
       }
-      if (isThreadsUrl(url)) return getThreadsPreviewStreams(url, previewOptions)
-      if (isPinterestUrl(url)) return getPinterestPreviewStreams(url, previewOptions)
+      const platformPreview = await getPlatformPreviewStreams(url, previewOptions)
+      if (platformPreview !== undefined) return platformPreview
       return getTrimPreviewStreams(url, previewOptions)
     },
   )
@@ -199,8 +172,8 @@ export function registerAnalysisIpcHandlers(deps: IpcDependencies): void {
               track: (stop: () => void) => trackMediaProcess(previewSession, 'probe', stop),
             }
           : {}
-        if (isThreadsUrl(url)) return await getThreadsDirectStreamUrl(url, previewOptions)
-        if (isPinterestUrl(url)) return await getPinterestDirectStreamUrl(url, previewOptions)
+        const platformStream = await getPlatformDirectStreamUrl(url, previewOptions)
+        if (platformStream !== undefined) return platformStream
         return await getDirectStreamUrl(url, previewOptions)
       } catch (err) {
         log.error('[IPC] get-direct-stream-url error:', err)

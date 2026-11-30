@@ -29,7 +29,7 @@ suite('Pinterest URL, preview, analysis, and UI integration', test => {
     resolvePinterestUrl,
     clearPinterestShortUrlCache,
     selectPinterestPreviewStreams,
-  } = require('../Back-End/electron/services/pinterestService.ts')
+  } = require('../Back-End/electron/platforms/pinterest/service.ts')
   const {
     isYtdlpUrl,
     pinterestErrorMessage,
@@ -388,23 +388,28 @@ suite('Pinterest URL, preview, analysis, and UI integration', test => {
     }
   })
 
-  test('exposes Pinterest quick-access icon in AddDownloadTab and whitelists pinimg.com CORS', () => {
+  test('exposes Pinterest quick-access icon via QuickAccessBar and whitelists pinimg.com CORS', () => {
     const addTab = fs.readFileSync(
       path.join(__dirname, '../Front-End/src/components/AddDownloadTab.tsx'),
       'utf8',
     )
-    assert.match(addTab, /className="brand-icon-btn pinterest"/)
-    assert.match(addTab, /onOpenExternal\('https:\/\/www\.pinterest\.com'\)/)
-    assert.match(addTab, /<PinterestIcon/)
+    assert.match(addTab, /<QuickAccessBar\s+onOpenExternal=\{onOpenExternal\}\s*\/>/)
 
-    const appCss = fs.readFileSync(path.join(__dirname, '../Front-End/src/App.css'), 'utf8')
-    assert.match(appCss, /\.brand-icon-btn\.pinterest\s*\{/)
-
-    const mediaCors = fs.readFileSync(
-      path.join(__dirname, '../Back-End/electron/mediaCors.ts'),
+    const registry = fs.readFileSync(
+      path.join(__dirname, '../Front-End/src/platforms/registry.ts'),
       'utf8',
     )
-    assert.match(mediaCors, /pinimg/)
+    assert.match(registry, /pinterest:\s*PinterestIcon/)
+
+    const quickCss = fs.readFileSync(
+      path.join(__dirname, '../Front-End/src/platforms/QuickAccessBar.css'),
+      'utf8',
+    )
+    assert.match(quickCss, /\.brand-icon-btn\.pinterest\s*\{/)
+
+    const { isAllowedMediaCorsHost } = require('../Shared/platforms/index.ts')
+    assert.equal(isAllowedMediaCorsHost('v1.pinimg.com'), true)
+    assert.equal(isAllowedMediaCorsHost('i.pinimg.com'), true)
   })
 
   test('YoutubeEngine omits --http-chunk-size on Pinterest CMAF/HLS downloads while keeping it for YouTube', () => {

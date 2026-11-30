@@ -1,29 +1,27 @@
 // Resolves Pinterest short links (pin.it), validates pin/board URLs, and selects playable preview streams.
 import { existsSync } from 'node:fs'
 import log from 'electron-log'
+import { normalizeAnalysisUrl } from '../../../../Shared/platforms'
 import {
+  classifyPinterestError,
   isPinterestHost,
   isPinterestShortUrl,
   isPinterestUrl,
-  normalizeAnalysisUrl,
-  pinterestBoardRef,
-  pinterestPinId,
-} from '../../../Shared/analysisUrl'
-import {
-  classifyPinterestError,
   PINTEREST_INVALID_URL_CODE,
   PINTEREST_NETWORK_ERROR_CODE,
   PINTEREST_NO_MEDIA_CODE,
-} from '../../../Shared/pinterestErrors'
-import { ensureEnginesReady } from '../engines/engineManager'
-import { checkJsRuntime, getJsRuntimeArgs, ytdlpCacheArgs } from '../engines/ytdlpService'
-import { getBinaryPath } from '../paths'
-import { extractAnalysis } from './analysisService'
+  pinterestBoardRef,
+  pinterestPinId,
+} from '../../../../Shared/platforms/pinterest'
+import { ensureEnginesReady } from '../../engines/engineManager'
+import { checkJsRuntime, getJsRuntimeArgs, ytdlpCacheArgs } from '../../engines/ytdlpService'
+import { getBinaryPath } from '../../paths'
+import { extractAnalysis } from '../../services/analysisService'
 import {
   playablePreviewStreams,
   type PreviewExtractionOptions,
   type PreviewStreams,
-} from './thumbnailService'
+} from '../../services/thumbnailService'
 
 const SHORT_LINK_TIMEOUT_MS = 10_000
 const SHORT_LINK_MAX_HOPS = 6

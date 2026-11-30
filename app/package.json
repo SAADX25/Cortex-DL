@@ -23,7 +23,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm test",
-    "test:unit": "node --test --test-concurrency=2 tests/artwork.test.cjs tests/downloader.test.cjs tests/engines.test.cjs tests/threads.test.cjs tests/pinterest.test.cjs",
+    "test:unit": "node --test --test-concurrency=2 tests/artwork.test.cjs tests/downloader.test.cjs tests/engines.test.cjs tests/threads.test.cjs tests/pinterest.test.cjs tests/platforms.test.cjs",
     "test:integration": "node --test --test-concurrency=2 tests/subtitles.test.cjs tests/mediaLibrary.test.cjs tests/playerAndUi.test.cjs",
     "engines:stage": "node scripts/stage-engines.cjs && node scripts/third-party-notices.cjs",
     "version:verify": "node scripts/verify-release.cjs",

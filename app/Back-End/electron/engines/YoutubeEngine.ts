@@ -24,24 +24,22 @@ import {
   type FfmpegState,
 } from '../progressParser'
 import { type IEngine } from './IEngine'
-import { ThreadsEngine } from './ThreadsEngine'
 import {
   checkJsRuntime,
   getJsRuntimeArgs,
   diagnosticCategories,
   youtubeDiagnostic,
 } from './ytdlpService'
-import { isYouTubeUrl, youtubeErrorCode } from '../../../Shared/youtubeErrors'
-import { isKickUrl, isPinterestUrl, isThreadsUrl } from '../../../Shared/analysisUrl'
+import { isYouTubeUrl, youtubeErrorCode } from '../../../Shared/platforms/youtube'
 import {
-  classifyPinterestError,
-  PINTEREST_NETWORK_ERROR_CODE,
-} from '../../../Shared/pinterestErrors'
-import { resolvePinterestUrl } from '../services/pinterestService'
+  classifyPlatformDownloadFailure,
+  createPlatformDownloadDelegate,
+  getYtdlpDownloadPolicy,
+  preparePlatformDownloadUrl,
+} from '../platforms'
 
 type Profile = 'proAudio' | 'bestVideo' | 'default'
 
-const YOUTUBE_THROTTLED_RATE = '512K'
 // Pre-roll adaptive audio before the cut start on Fast Cut so it covers any preceding video keyframe (typically 2-5s GOP) with zero silence.
 const FAST_CUT_AUDIO_PREROLL_SECONDS = 12
 
@@ -76,9 +74,9 @@ export class YoutubeEngine implements IEngine {
   private activeDelegate: IEngine | null = null
 
   async download(task: DownloadTask, context?: EngineContext): Promise<EngineResult> {
-    // Threads bypasses yt-dlp and uses the native HTML/DASH extractor in ThreadsEngine.
-    if (isThreadsUrl(task.url)) {
-      const delegate = new ThreadsEngine()
+    // Delegate platforms that bypass yt-dlp (e.g. Threads native HTML/DASH extractor).
+    const delegate = createPlatformDownloadDelegate(task.url)
+    if (delegate) {
       this.activeDelegate = delegate
       this.runtime = context?.runtime ?? null
       try {
@@ -102,21 +100,16 @@ export class YoutubeEngine implements IEngine {
     task.totalBytes = null
     task.downloadedBytes = 0
     const profile = this.selectProfile(task)
-    const isPinterest = isPinterestUrl(task.url)
-    if (isPinterest) {
-      try {
-        task.url = await resolvePinterestUrl(task.url, runtime.abortController.signal)
-      } catch (error) {
-        if (runtime.abortController.signal.aborted) throw error
-        const pinError = classifyPinterestError(error)
-        if (pinError && pinError !== PINTEREST_NETWORK_ERROR_CODE) {
-          return { kind: 'fatal-error', message: pinError }
-        }
-        return {
-          kind: 'retryable-error',
-          message: pinError ?? (error instanceof Error ? error.message : String(error)),
-          delayMs: Math.min(3000 * 2 ** runtime.retries, 60000),
-        }
+    try {
+      task.url = await preparePlatformDownloadUrl(task.url, runtime.abortController.signal)
+    } catch (error) {
+      if (runtime.abortController.signal.aborted) throw error
+      const failure = classifyPlatformDownloadFailure(task.url, error)
+      if (failure?.kind === 'fatal-error') return failure
+      return {
+        kind: 'retryable-error',
+        message: failure?.message ?? (error instanceof Error ? error.message : String(error)),
+        delayMs: Math.min(3000 * 2 ** runtime.retries, 60000),
       }
     }
     const publicFirst = isYouTubeUrl(task.url)
@@ -164,32 +157,17 @@ export class YoutubeEngine implements IEngine {
         return { kind: 'success', candidate, ...(trimming ? { sectionTrimmed: true } : {}) }
       return { kind: 'fatal-error', message: 'yt-dlp produced no final media file' }
     }
-    const youtubeFailure = publicFirst ? youtubeErrorCode(result.stderr) : null
-    if (youtubeFailure) {
-      if (youtubeFailure === 'YOUTUBE_NETWORK_ERROR') {
+    const platformFailure = classifyPlatformDownloadFailure(task.url, result.stderr)
+    if (platformFailure) {
+      if (platformFailure.kind === 'retryable-error') {
         return {
           kind: 'retryable-error',
-          message: youtubeFailure,
+          message: platformFailure.message,
           delayMs: Math.min(3000 * 2 ** runtime.retries, 60000),
         }
       }
-      return { kind: 'fatal-error', message: youtubeFailure }
+      return platformFailure
     }
-    if (isPinterest) {
-      const pinFailure = classifyPinterestError(result.stderr)
-      if (pinFailure) {
-        if (pinFailure === PINTEREST_NETWORK_ERROR_CODE) {
-          return {
-            kind: 'retryable-error',
-            message: pinFailure,
-            delayMs: Math.min(3000 * 2 ** runtime.retries, 60000),
-          }
-        }
-        return { kind: 'fatal-error', message: pinFailure }
-      }
-    }
-    if (publicFirst && /HTTP (?:Error )?403/i.test(result.stderr))
-      return { kind: 'fatal-error', message: 'YOUTUBE_FORMATS_RESTRICTED' }
     return {
       kind: 'retryable-error',
       message: this.buildErrorMessage(result.stderr),
@@ -382,8 +360,14 @@ export class YoutubeEngine implements IEngine {
       saveState: () => context.saveState(),
     }
 
+    const policy = getYtdlpDownloadPolicy(task.url, {
+      trimming: Boolean(sectionBounds),
+      isLive: Boolean(task.isLive),
+      sectionStart: sectionBounds?.start,
+    })
+
     // Section cuts, livestreams, and Kick VODs can pause silently while seeking or buffering fragments.
-    const stallLimitMs = sectionBounds || task.isLive || isKickUrl(task.url) ? 180_000 : 90_000
+    const stallLimitMs = policy.stallLimitMs
     let lastActivity = nowMs()
     let stalled = false
     const watchdog = setInterval(() => {
@@ -412,7 +396,10 @@ export class YoutubeEngine implements IEngine {
       for (const line of lines) {
         if (!line.trim()) continue
 
-        if (isYouTubeUrl(task.url) && /subtitle|sub|embed|caption|WARNING|ERROR/i.test(line)) {
+        if (
+          policy.logYoutubeDiagnostics &&
+          /subtitle|sub|embed|caption|WARNING|ERROR/i.test(line)
+        ) {
           youtubeDiagnostic('extractor', { categories: diagnosticCategories(line) })
         }
 
@@ -501,14 +488,6 @@ export class YoutubeEngine implements IEngine {
     return args
   }
 
-  private safeHost(rawUrl: string): string {
-    try {
-      return new URL(rawUrl).hostname.toLowerCase()
-    } catch {
-      return ''
-    }
-  }
-
   private parseHeightFromFormatId(formatId: string | undefined | null): number | null {
     if (!formatId) return null
     const match = /^(\d{2,5})p$/i.exec(formatId.trim())
@@ -526,14 +505,15 @@ export class YoutubeEngine implements IEngine {
   ): string[] {
     const trimming = Boolean(task.startTime || task.endTime)
     const sectionBounds = trimming ? trimBounds(task) : null
-    const isYouTube = isYouTubeUrl(task.url)
-    const isPinterestMedia =
-      isPinterestUrl(task.url) || /(?:^|\.)pinimg\.com$/i.test(this.safeHost(task.url))
-    const needsFragmentRetries = trimming || isKickUrl(task.url) || isPinterestMedia
+    const policy = getYtdlpDownloadPolicy(task.url, {
+      trimming,
+      isLive: Boolean(task.isLive),
+      sectionStart: sectionBounds?.start,
+    })
     // Exact cuts re-encode at cut points via ffmpeg, so cap encoder threads and skip it on live/Kick-from-0 streams.
-    const isLiveOrKickZero =
-      Boolean(task.isLive) || (isKickUrl(task.url) && sectionBounds?.start === 0)
-    const forceKeyframes = Boolean(sectionBounds && task.trimMode === 'exact' && !isLiveOrKickZero)
+    const forceKeyframes = Boolean(
+      sectionBounds && task.trimMode === 'exact' && !policy.disableExactCut,
+    )
     const threadBudget = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)))
 
     const ytArgs: string[] = [
@@ -545,15 +525,18 @@ export class YoutubeEngine implements IEngine {
 
       '--ignore-config',
       '--retries',
-      needsFragmentRetries ? '3' : '0',
+      policy.retries,
       '--extractor-retries',
-      needsFragmentRetries ? '2' : '0',
+      policy.extractorRetries,
       '--fragment-retries',
-      needsFragmentRetries ? '5' : '1',
+      policy.fragmentRetries,
       // Skip --continue when trimming (ffmpeg sections don't support byte-range resume); only apply YouTube throttling guard on YouTube.
       ...(trimming
         ? []
-        : ['--continue', ...(isYouTube ? ['--throttled-rate', YOUTUBE_THROTTLED_RATE] : [])]),
+        : [
+            '--continue',
+            ...(policy.throttledRate ? ['--throttled-rate', policy.throttledRate] : []),
+          ]),
       '--progress-template',
       'download:CORTEX_DL|%(info.format_id)s|%(progress.filename)s|%(progress.downloaded_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s',
       '--progress-template',
@@ -562,12 +545,11 @@ export class YoutubeEngine implements IEngine {
       '--file-access-retries',
       '5',
       '--socket-timeout',
-      needsFragmentRetries ? '20' : '10',
+      policy.socketTimeout,
 
       '--concurrent-fragments',
       '6',
-      // Chunked HTTP requests work around YouTube stream throttling, but break HLS byte-range fragments (e.g. Pinterest CMAF).
-      ...(!trimming && isYouTube ? ['--http-chunk-size', '10.0M'] : []),
+      ...(policy.useHttpChunkSize ? ['--http-chunk-size', '10.0M'] : []),
       ...this.buildAuthArgs(task, runtime),
       ...getJsRuntimeArgs(),
     ]
