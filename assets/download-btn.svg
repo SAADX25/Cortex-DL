@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="68" viewBox="0 0 320 68" role="img" aria-labelledby="btn-title btn-desc">
+  <title id="btn-title">Download Cortex DL for Windows</title>
+  <desc id="btn-desc">Download the latest Windows x64 installer of Cortex DL from GitHub Releases.</desc>
+  <defs>
+    <linearGradient id="btn-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="50%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="btn-shine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="btn-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.8"/>
+    </linearGradient>
+    <filter id="btn-shadow" x="-8%" y="-15%" width="116%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#1d4ed8" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#btn-shadow)">
+    <rect x="6" y="4" width="308" height="56" rx="16" fill="url(#btn-grad)"/>
+    <rect x="6" y="4" width="308" height="56" rx="16" fill="url(#btn-shine)"/>
+    <rect x="6.75" y="4.75" width="306.5" height="54.5" rx="15.25" fill="none" stroke="url(#btn-border)" stroke-width="1.5"/>
+  </g>
+
+  <circle cx="42" cy="32" r="17" fill="#ffffff" fill-opacity="0.18"/>
+  <path d="M42 22.5 V35.5 M36.8 31.2 L42 36.4 L47.2 31.2 M35.5 40.5 H48.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text x="184" y="29" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff">Download Cortex DL</text>
+  <text x="184" y="48" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#e0f2fe" letter-spacing="0.4">Windows x64  •  Latest Release</text>
+</svg>
