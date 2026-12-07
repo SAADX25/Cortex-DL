@@ -17,6 +17,14 @@ dist-electron/
 dist-ssr/
 release/
 bin/
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+
+# Root wrapper package.json has zero dependencies (real lockfile lives in app/package-lock.json)
+/package-lock.json
 
 # Editor directories and files
 .vscode/*

@@ -4,7 +4,6 @@ import log from 'electron-log'
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { db, taskDb } from './db'
 import {
   type DownloadTask,
   type TaskRuntime,
@@ -21,6 +20,7 @@ import { updateTaskProgress } from '../../Shared/progressModel'
 import { isYtdlpPlatformUrl } from '../../Shared/platforms'
 import { trimBounds } from './services/mediaService'
 import { finalizeDownload } from './download/finalizer'
+import { DownloadTaskStore } from './download/taskStore'
 import { removeTaskTempFragments } from './download/tempCleanup'
 import {
   sanitizeFilename,
@@ -68,37 +68,17 @@ export class DownloadManager {
 
   private retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private countedStats = new Set<string>()
+  private readonly store = new DownloadTaskStore(id => this.tasks.get(id))
 
   constructor() {
     this.loadState()
-    this.hydrateConcurrency()
-  }
-
-  private hydrateConcurrency(): void {
-    try {
-      const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('maxConcurrent') as
-        { value: string } | undefined
-      if (row) {
-        const parsed = parseInt(row.value, 10)
-        if ([3, 5, 10].includes(parsed)) this.maxConcurrent = parsed
-      }
-    } catch {
-      this.maxConcurrent = 3
-    }
+    this.maxConcurrent = this.store.loadMaxConcurrent(3)
   }
 
   setMaxConcurrent(value: number): void {
     if (![3, 5, 10].includes(value)) return
     this.maxConcurrent = value
-    try {
-      db.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)').run()
-      db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
-        'maxConcurrent',
-        String(value),
-      )
-    } catch (err) {
-      log.error('[DM] Failed to persist maxConcurrent:', err)
-    }
+    this.store.saveMaxConcurrent(value)
     this.schedule()
   }
 
@@ -107,154 +87,27 @@ export class DownloadManager {
   }
 
   private loadState(): void {
-    try {
-      const rows = taskDb.getAllTasks.all() as { full_payload: string }[]
-      const modified: DownloadTask[] = []
-      for (const row of rows) {
-        try {
-          const task: DownloadTask = JSON.parse(row.full_payload)
-          if (!task.id || !task.url) continue
-          const prevStatus = task.status
-          const prevPhase = task.phase
-          const prevProgress = task.overallProgress
-
-          // Any task left in-flight or missing its validated output on restart drops back to paused.
-          if (
-            task.status === 'downloading' ||
-            task.status === 'merging' ||
-            task.status === 'converting' ||
-            task.status === 'pausing' ||
-            task.status === 'queued'
-          ) {
-            task.status = 'paused'
-            task.speedBytesPerSec = null
-          }
-          if (
-            task.status === 'completed' &&
-            (!task.validatedAttemptId || !existsSync(task.filePath))
-          ) {
-            task.status = 'paused'
-            task.speedBytesPerSec = null
-          }
-          if (task.status === 'completed') this.countedStats.add(task.id)
-          updateTaskProgress(task)
-          this.tasks.set(task.id, task)
-          this.runtime.set(task.id, this.freshRuntime())
-          if (
-            task.status !== prevStatus ||
-            task.phase !== prevPhase ||
-            task.overallProgress !== prevProgress
-          ) {
-            modified.push(task)
-          }
-        } catch (e) {
-          log.error('Failed to parse task from DB row:', e)
-        }
-      }
-      if (modified.length > 0) {
-        const trans = db.transaction((tasks: DownloadTask[]) => {
-          for (const t of tasks) this.upsertTaskToDb(t)
-        })
-        trans(modified)
-      }
-    } catch (err) {
-      log.error('Error loading tasks from DB:', err)
-    }
-  }
-
-  private saveTasksImmediate(tasks: DownloadTask[]): void {
-    if (tasks.length === 0) return
-    try {
-      const trans = db.transaction((list: DownloadTask[]) => {
-        for (const t of list) this.upsertTaskToDb(t)
-      })
-      trans(tasks)
-    } catch (err) {
-      log.error('Failed to save tasks to SQLite:', err)
+    const { tasks, completedIds } = this.store.loadAll()
+    for (const id of completedIds) this.countedStats.add(id)
+    for (const task of tasks) {
+      this.tasks.set(task.id, task)
+      this.runtime.set(task.id, this.freshRuntime())
     }
   }
 
   private saveStateImmediate(taskId?: string): void {
-    try {
-      if (taskId) {
-        const task = this.tasks.get(taskId)
-        if (task) this.upsertTaskToDb(task)
-      } else {
-        this.saveTasksImmediate(Array.from(this.tasks.values()))
-      }
-    } catch (err) {
-      log.error('Failed to save tasks to SQLite:', err)
-    }
-  }
-
-  private upsertTaskToDb(t: DownloadTask) {
-    updateTaskProgress(t)
-    taskDb.upsertTask.run({
-      id: t.id,
-      title: t.title || t.filename,
-      url: t.url,
-      status: t.status,
-      progress: t.overallProgress ?? null,
-      size: t.totalBytes || 0,
-      thumbnail: t.thumbnail || '',
-      engine: t.engine,
-      full_payload: JSON.stringify(t),
-    })
-  }
-
-  private static readonly WRITE_BEHIND_INTERVAL_MS = 1000
-  private dirtyIds = new Set<string>()
-  private writeBehindTimer: ReturnType<typeof setInterval> | null = null
-
-  // Coalesce high-frequency progress updates into 1s SQLite transactions; unref so it won't keep shutdown alive.
-  private markDirty(id: string): void {
-    this.dirtyIds.add(id)
-    if (!this.writeBehindTimer) {
-      this.writeBehindTimer = setInterval(
-        () => this.flushDirty(),
-        DownloadManager.WRITE_BEHIND_INTERVAL_MS,
-      )
-
-      this.writeBehindTimer.unref?.()
-    }
-  }
-
-  private flushDirty(): void {
-    if (this.dirtyIds.size === 0) {
-      if (this.writeBehindTimer) {
-        clearInterval(this.writeBehindTimer)
-        this.writeBehindTimer = null
-      }
-      return
-    }
-
-    const ids = Array.from(this.dirtyIds)
-    this.dirtyIds.clear()
-
-    try {
-      const trans = db.transaction((idsToFlush: string[]) => {
-        for (const id of idsToFlush) {
-          const t = this.tasks.get(id)
-          if (t) this.upsertTaskToDb(t)
-        }
-      })
-      trans(ids)
-    } catch (err) {
-      log.error('[DM] Write-behind flush failed, re-queuing dirty ids:', err)
-
-      for (const id of ids) this.dirtyIds.add(id)
+    if (taskId) {
+      const task = this.tasks.get(taskId)
+      if (task) this.store.saveTask(task)
+    } else {
+      this.store.saveTasks(Array.from(this.tasks.values()))
     }
   }
 
   flushPendingSave(): void {
-    if (this.writeBehindTimer) {
-      clearInterval(this.writeBehindTimer)
-      this.writeBehindTimer = null
-    }
-    this.dirtyIds.clear()
     for (const timer of this.retryTimers.values()) clearTimeout(timer)
     this.retryTimers.clear()
-    this.saveStateImmediate()
+    this.store.flushAll(this.tasks.values())
   }
 
   private freshRuntime(): TaskRuntime {
@@ -298,12 +151,7 @@ export class DownloadManager {
     return target
   }
 
-  async add(input: StartInput): Promise<DownloadTask> {
-    trimBounds(input)
-    if (!isHttpUrl(input.url)) {
-      throw new Error('URL must be http or https')
-    }
-
+  private async buildQueuedTask(input: StartInput): Promise<DownloadTask> {
     const finalDirectory = this.resolveTargetDirectory(input.directory, input.subfolderName)
     await ensureDirectoryExists(finalDirectory)
 
@@ -321,7 +169,7 @@ export class DownloadManager {
     filename = path.basename(filePath)
     const now = nowMs()
 
-    const task: DownloadTask = {
+    return {
       id,
       url: input.url,
       directory: finalDirectory,
@@ -349,12 +197,20 @@ export class DownloadManager {
       fps: input.fps,
       isLive: input.isLive,
     }
+  }
 
-    this.tasks.set(id, task)
-    this.runtime.set(id, this.freshRuntime())
-    this.saveStateImmediate(id)
+  async add(input: StartInput): Promise<DownloadTask> {
+    trimBounds(input)
+    if (!isHttpUrl(input.url)) {
+      throw new Error('URL must be http or https')
+    }
+
+    const task = await this.buildQueuedTask(input)
+    this.tasks.set(task.id, task)
+    this.runtime.set(task.id, this.freshRuntime())
+    this.saveStateImmediate(task.id)
     log.info(
-      `[DM] Task added: ${id} engine=${engine} format=${targetFormat} url=${input.url.slice(0, 60)}`,
+      `[DM] Task added: ${task.id} engine=${task.engine} format=${task.targetFormat} url=${input.url.slice(0, 60)}`,
     )
     sendUpdate(this.win, task)
     this.schedule()
@@ -365,67 +221,20 @@ export class DownloadManager {
     for (const input of inputs) trimBounds(input)
     const created: DownloadTask[] = []
     for (const input of inputs) {
-      trimBounds(input)
       if (!isHttpUrl(input.url)) continue
 
-      const finalDirectory = this.resolveTargetDirectory(input.directory, input.subfolderName)
-      await ensureDirectoryExists(finalDirectory)
-
-      const id = randomUUID()
-      const targetFormat = input.targetFormat ?? 'mp4'
-      const requestedEngine = input.engine ?? 'auto'
-      const engine: DownloadEngine =
-        requestedEngine === 'auto' ? this.detectEngine(input.url, targetFormat) : requestedEngine
-
-      let filename = sanitizeFilename(
-        input.filename || input.title || getDefaultFilename(input.url),
-      )
-      filename = filenameTransforms[engine]?.(filename) ?? filename
-      filename = withExtension(filename, targetFormat)
-
-      const filePath = this.reserveOutputPath(finalDirectory, filename)
-      filename = path.basename(filePath)
-      const now = nowMs()
-
-      const task: DownloadTask = {
-        id,
-        url: input.url,
-        directory: finalDirectory,
-        filename,
-        filePath,
-        engine,
-        targetFormat,
-        status: 'queued',
-        totalBytes: null,
-        downloadedBytes: 0,
-        speedBytesPerSec: null,
-        errorMessage: null,
-        createdAtMs: now,
-        updatedAtMs: now,
-        title: input.title,
-        thumbnail: input.thumbnail,
-        username: input.username,
-        password: input.password,
-        speedLimit: input.speedLimit,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        trimMode: input.trimMode,
-        ytdlpFormatId: input.ytdlpFormatId,
-        authSource: input.authSource,
-        fps: input.fps,
-        isLive: input.isLive,
-      }
-
-      this.tasks.set(id, task)
-      this.runtime.set(id, this.freshRuntime())
+      const task = await this.buildQueuedTask(input)
+      this.tasks.set(task.id, task)
+      this.runtime.set(task.id, this.freshRuntime())
       created.push(task)
-      log.info(`[DM] Batch task added: ${id} engine=${engine} url=${input.url.slice(0, 60)}`)
+      log.info(
+        `[DM] Batch task added: ${task.id} engine=${task.engine} url=${input.url.slice(0, 60)}`,
+      )
     }
 
     if (created.length > 0) {
-      this.saveTasksImmediate(created)
+      this.store.saveTasks(created)
       for (const task of created) sendUpdate(this.win, task)
-
       this.schedule()
     }
     return created
@@ -526,14 +335,9 @@ export class DownloadManager {
     }
     this.tasks.delete(id)
     this.runtime.delete(id)
-    this.dirtyIds.delete(id)
     this.countedStats.delete(id)
     clearPendingTrailing(id)
-    try {
-      taskDb.deleteTask.run(id)
-    } catch {
-      log.error('DB delete failed')
-    }
+    this.store.deleteTask(id)
     this.schedule()
   }
 
@@ -549,18 +353,8 @@ export class DownloadManager {
       this.tasks.delete(id)
       this.runtime.delete(id)
       this.countedStats.delete(id)
-      this.dirtyIds.delete(id)
     }
-    if (completedIds.length > 0) {
-      try {
-        const trans = db.transaction((ids: string[]) => {
-          for (const id of ids) taskDb.deleteTask.run(id)
-        })
-        trans(completedIds)
-      } catch {
-        log.error('DB clearCompleted failed')
-      }
-    }
+    this.store.deleteTasks(completedIds)
   }
 
   async cleanupSettledFragments(): Promise<void> {
@@ -674,10 +468,10 @@ export class DownloadManager {
         } else {
           throttledSendUpdate(this.win, task, attempt)
         }
-        this.markDirty(taskId)
+        this.store.markDirty(taskId)
       },
       saveState: () => {
-        if (current()) this.markDirty(taskId)
+        if (current()) this.store.markDirty(taskId)
       },
       flushSave: () => {
         if (current()) this.saveStateImmediate(taskId)
@@ -872,11 +666,7 @@ export class DownloadManager {
         if (this.tasks.get(id) === task) {
           updateTaskProgress(task)
           this.saveStateImmediate(id)
-          this.dirtyIds.delete(id)
-          if (this.dirtyIds.size === 0 && this.writeBehindTimer) {
-            clearInterval(this.writeBehindTimer)
-            this.writeBehindTimer = null
-          }
+          this.store.clearDirty(id)
           sendUpdate(this.win, task)
         }
       }

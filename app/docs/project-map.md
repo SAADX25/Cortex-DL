@@ -45,7 +45,6 @@ Cortex-DL/
 ├── CONTRIBUTING.md                                                # Setup, checks and release-tag workflow
 ├── Cortex_Dev.bat                                                 # Windows development launcher
 ├── LICENSE                                                        # Application source license
-├── package-lock.json                                              # Root dependency lock
 ├── package.json                                                   # Root commands forwarded to app/
 ├── README.md                                                      # Product overview and quick start
 └── SECURITY.md                                                    # Private vulnerability reporting
@@ -186,7 +185,15 @@ app/Front-End/
 │   │   ├── useSettingsStore.ts                                    # Preferences and language state
 │   │   ├── useSubtitleStudioStore.ts                              # Subtitle jobs, cues and readiness
 │   │   └── useUIStore.ts                                          # Navigation and shared interface state
-│   ├── App.css                                                    # Shared layout, theme and base styles
+│   ├── styles/
+│   │   ├── add-download.css                                       # Hero URL input, chips, preview, comments and trimmer toggle
+│   │   ├── base.css                                               # Design tokens, reset, scrollbars, shell layout and headers
+│   │   ├── controls.css                                           # Typography accents, glass panels and button primitives
+│   │   ├── downloads-toolbar.css                                  # Sticky downloads header, search bar and clear controls
+│   │   ├── overlays.css                                           # Modals, spinners, keyframes, toasts and drag-drop overlay
+│   │   ├── settings.css                                           # Settings stats, preference rows, selects, toggles and danger zone
+│   │   └── sidebar.css                                            # Sidebar navigation, badges, links and update status pill
+│   ├── App.css                                                    # Stylesheet manifest importing styles/ partials in cascade order
 │   ├── App.tsx                                                    # Navigation, dialogs and player host
 │   ├── main.tsx                                                   # Mount the React application
 │   ├── translations.ts                                            # Locale registry and message formatter
@@ -209,6 +216,7 @@ app/Front-End/
 app/Back-End/electron/
 ├── download/
 │   ├── finalizer.ts                                               # Probe, align, remux/transcode, validate and promote outputs
+│   ├── taskStore.ts                                               # SQLite task repository, crash recovery and write-behind batching
 │   └── tempCleanup.ts                                             # Safe cleanup of attempt temp trees and stale fragments
 ├── engines/
 │   ├── DirectEngine.ts                                            # HTTP range downloads
@@ -450,7 +458,8 @@ app/tests/
 ├── artwork.test.cjs                                               # Covers, rollback and external-player caches
 ├── auditHardening.test.cjs                                        # Security boundaries, DirectEngine resume and store invariants
 ├── cookieVault.test.cjs                                           # DPAPI cookie vault, URL scoping and private-link auth
-├── downloader.test.cjs                                            # Attempts, recovery, quality and provider errors
+├── downloader.test.cjs                                            # Download attempt lifecycle, engines, pause/resume and cancel
+├── downloadRecovery.test.cjs                                      # History hydration, quality selection, crash recovery and progress
 ├── engines.test.cjs                                               # Provisioning, receipts and network failures
 ├── mediaLibrary.test.cjs                                          # Catalog, import, thumbnails and library IPC
 ├── performance.test.cjs                                           # Batched hydration, hidden-tab IPC and worker priority
@@ -460,7 +469,8 @@ app/tests/
 ├── register-ts.cjs                                                # Load TypeScript modules in Node tests
 ├── releaseTags.test.cjs                                           # Tag immutability, versions and local Git hooks
 ├── subtitles.test.cjs                                             # Models, timing, translation, export and merge
-└── threads.test.cjs                                               # Threads SSR/DASH extraction and download integration
+├── threads.test.cjs                                               # Threads SSR/DASH extraction and download integration
+└── youtubeAccess.test.cjs                                         # YouTube access strategies, fallback policies and analysis errors
 ```
 
 </details>
