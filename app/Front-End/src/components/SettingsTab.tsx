@@ -1,5 +1,5 @@
 // Application settings, engine readiness checks, updates, and uninstall controls
-import React from 'react'
+import React, { useEffect } from 'react'
 import {
   RefreshCw,
   AlertTriangle,
@@ -11,6 +11,7 @@ import {
 import { formatMessage, languageNames, translations, type Language } from '../translations'
 import { formatBytes } from '../hooks/useDownloadCardVM'
 import { useLang, useSettingsStore } from '../stores/useSettingsStore'
+import { CookiesVaultCard } from './CookiesVaultCard'
 
 declare const __APP_VERSION__: string
 
@@ -40,6 +41,12 @@ const SettingsTab: React.FC = () => {
   const engineVersion = useSettingsStore(s => s.engineVersion)
   const onUpdateEngine = useSettingsStore(s => s.onUpdateEngine)
   const onUninstall = useSettingsStore(s => s.onUninstall)
+
+  useEffect(() => {
+    if (!useSettingsStore.getState().healthCheck) {
+      void refreshHealth()
+    }
+  }, [refreshHealth])
 
   const healthRows = healthCheck
     ? [
@@ -302,6 +309,11 @@ const SettingsTab: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+
+        <div className="settings-section">
+          <h3 className="section-header">{t.cookies.sectionTitle}</h3>
+          <CookiesVaultCard />
         </div>
 
         <div className="settings-section">

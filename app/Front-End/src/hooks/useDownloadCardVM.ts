@@ -5,35 +5,9 @@ import { type Language, translations } from '../translations'
 import { getProgressView } from '../../../Shared/progressModel'
 import { type DownloadPhase } from '../../../Shared/types'
 import { platformErrorMessage } from '../platforms/errors'
+import { formatBytes, formatEta, formatSpeed, formatTaskSize } from '../lib/downloadHelpers'
 
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '-'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit++
-  }
-  const precision = unit === 0 ? 0 : value < 10 ? 2 : value < 100 ? 1 : 0
-  return `${value.toFixed(precision)} ${units[unit]}`
-}
-
-function formatSpeed(bytesPerSec: number | null, lang: Language): string {
-  if (bytesPerSec == null || bytesPerSec <= 0) return '-'
-  return `${formatBytes(bytesPerSec)}/${translations[lang].speed_unit}`
-}
-
-function formatEta(remainingBytes: number, speedBps: number): string {
-  if (speedBps <= 0 || remainingBytes <= 0) return '--:--'
-  const secs = Math.ceil(remainingBytes / speedBps)
-  if (secs > 86400) return '>1d'
-  const h = Math.floor(secs / 3600)
-  const m = Math.floor((secs % 3600) / 60)
-  const s = secs % 60
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  return `${m}:${String(s).padStart(2, '0')}`
-}
+export { formatBytes }
 
 export type DisplayPhase = DownloadPhase
 
@@ -139,17 +113,7 @@ export function useDownloadCardVM(opts: UseDownloadCardVMOptions): DownloadCardV
     const knownTotal = task.totalBytes != null && task.totalBytes > 0
     const remaining = task.etaSeconds ?? 0
     const isDownloading = phase === 'downloading'
-    const isActivePhase = isDownloading || isPostProcessing
-    let sizeLabel = ''
-    if (task.status === 'completed' && task.outputBytes != null)
-      sizeLabel = formatBytes(task.outputBytes)
-    else if (isActivePhase || task.status === 'completed') {
-      if (knownTotal) {
-        sizeLabel = `${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes!)}`
-      } else if (task.downloadedBytes > 0) {
-        sizeLabel = formatBytes(task.downloadedBytes)
-      }
-    }
+    const sizeLabel = formatTaskSize(task, phase)
 
     const speedLabel =
       isDownloading || phase === 'trimming' ? formatSpeed(task.speedBytesPerSec, lang) : ''

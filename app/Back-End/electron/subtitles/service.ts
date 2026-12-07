@@ -29,8 +29,19 @@ import {
   validateCues,
 } from '../../../Shared/subtitleCues'
 import { startTranslator } from './translator'
-import { youtubeErrorCode } from '../../../Shared/platforms/youtube'
+import {
+  isYouTubeAuthRequiredError,
+  isYouTubeUrl,
+  YOUTUBE_AUTH_REQUIRED_CODE,
+  youtubeErrorCode,
+} from '../../../Shared/platforms/youtube'
 import { pinterestErrorCode } from '../../../Shared/platforms/pinterest'
+import {
+  isAuthRequiredError,
+  PLATFORM_AUTH_REQUIRED_CODE,
+  platformAuthErrorCode,
+} from '../../../Shared/cookieVault'
+import { withVaultCookieFile } from '../services/cookieVaultService'
 import { isPinterestUrl, isThreadsUrl } from '../../../Shared/platforms'
 import { resolvePinterestUrl, resolveThreadsMedia, selectThreadsDownloadPlan } from '../platforms'
 import { detectNvidiaGpu, selectVulkanDevice, translationGpuLayers } from './gpu'
@@ -67,6 +78,7 @@ export class LocalSubtitleService {
           error: controller.signal.aborted
             ? undefined
             : (pinterestErrorCode(error) ??
+              platformAuthErrorCode(error) ??
               youtubeErrorCode(error) ??
               (error instanceof Error ? error.message : 'Local subtitles failed')),
           progress: null,
@@ -193,7 +205,7 @@ export class LocalSubtitleService {
             await ensureEnginesReady(['yt-dlp', 'deno'])
             await checkJsRuntime()
             signal.throwIfAborted()
-            await processes.run(getBinaryPath('yt-dlp'), [
+            const ytdlpBaseArgs = [
               '--ignore-config',
               '--no-playlist',
               '--no-progress',
@@ -213,8 +225,34 @@ export class LocalSubtitleService {
               'wav',
               '-o',
               path.join(directory, 'input.%(ext)s'),
-              input,
-            ])
+            ]
+            try {
+              await processes.run(getBinaryPath('yt-dlp'), [...ytdlpBaseArgs, input])
+            } catch (error) {
+              if (signal.aborted) throw error
+              const needsAuth = isYouTubeUrl(input)
+                ? isYouTubeAuthRequiredError(error)
+                : isAuthRequiredError(error)
+              if (!needsAuth) throw error
+              let fetched = false
+              try {
+                const vaultAttempt = await withVaultCookieFile(input, signal, cookieArgs =>
+                  processes.run(getBinaryPath('yt-dlp'), [...ytdlpBaseArgs, ...cookieArgs, input]),
+                )
+                if (vaultAttempt.matched) fetched = true
+              } catch (vaultError) {
+                if (signal.aborted) throw vaultError
+                const vaultAuth = isYouTubeUrl(input)
+                  ? isYouTubeAuthRequiredError(vaultError)
+                  : isAuthRequiredError(vaultError)
+                if (!vaultAuth) throw vaultError
+              }
+              if (!fetched) {
+                throw new Error(
+                  isYouTubeUrl(input) ? YOUTUBE_AUTH_REQUIRED_CODE : PLATFORM_AUTH_REQUIRED_CODE,
+                )
+              }
+            }
             input = path.join(directory, 'input.wav')
           }
         }

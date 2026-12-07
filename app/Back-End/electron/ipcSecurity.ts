@@ -2,6 +2,7 @@
 import { ipcMain, type BrowserWindow } from 'electron'
 import path from 'node:path'
 import { validateSubtitleRequest } from '../../Shared/localSubtitles'
+import { isValidCookieVaultPlatformId } from '../../Shared/cookieVault'
 
 const SESSION_ID_RE = /^[a-zA-Z0-9-]{1,80}$/
 const TRIM_SESSION_ID_RE = /^trim-[a-zA-Z0-9-]{1,75}$/
@@ -147,6 +148,18 @@ export function validateIpcArguments(channel: string, args: unknown[]): void {
     (!Number.isInteger(first) || Number(first) < 1 || Number(first) > 20)
   )
     throw new Error('Invalid concurrency')
+  if (
+    (channel === 'cortexdl:cookies:summary' ||
+      channel === 'cortexdl:cookies:import' ||
+      channel === 'cortexdl:cookies:clear') &&
+    args.length > 0
+  )
+    throw new Error('Invalid cookie vault operation')
+  if (
+    channel === 'cortexdl:cookies:remove-platform' &&
+    (args.length !== 1 || !isValidCookieVaultPlatformId(first))
+  )
+    throw new Error('Invalid cookie vault platform')
   if (
     [
       'cortexdl:update:state',

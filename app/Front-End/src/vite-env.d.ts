@@ -11,6 +11,12 @@ import type {
   JsRuntimeStatus as SharedJsRuntimeStatus,
 } from '../../Shared/types'
 import type { AppUpdateState as SharedAppUpdateState } from '../../Shared/appUpdate'
+import type {
+  AuthSource as SharedAuthSource,
+  CookieImportResult as SharedCookieImportResult,
+  CookieVaultPlatformId as SharedCookieVaultPlatformId,
+  CookieVaultSummary as SharedCookieVaultSummary,
+} from '../../Shared/cookieVault'
 
 declare global {
   const __APP_VERSION__: string
@@ -25,6 +31,10 @@ declare global {
   type ThumbnailDataUrl = SharedThumbnailDataUrl
   type AppHealthCheck = SharedAppHealthCheck
   type JsRuntimeStatus = SharedJsRuntimeStatus
+  type AuthSource = SharedAuthSource
+  type CookieVaultPlatformId = SharedCookieVaultPlatformId
+  type CookieVaultSummary = SharedCookieVaultSummary
+  type CookieImportResult = SharedCookieImportResult
 
   type HlsVariant = {
     bandwidth: number | null
@@ -64,11 +74,13 @@ declare global {
         isLive?: boolean
         wasLive?: boolean
         qualityStatus?: 'restricted' | 'limited' | 'available'
+        authSource?: AuthSource
         comments?: { author: string; text: string; likeCount: number }[]
       }
     | {
         kind: 'playlist'
         title: string
+        authSource?: AuthSource
         items: { id: string; title: string; url: string; thumbnail?: string }[]
       }
 
@@ -154,6 +166,7 @@ declare global {
         engine?: 'auto' | 'direct' | 'ffmpeg' | 'ytdlp'
         targetFormat?: TargetFormat
         ytdlpFormatId?: string
+        authSource?: AuthSource
         title?: string
         thumbnail?: string
         isLive?: boolean
@@ -173,6 +186,7 @@ declare global {
           engine?: 'auto' | 'direct' | 'ffmpeg' | 'ytdlp'
           targetFormat?: TargetFormat
           ytdlpFormatId?: string
+          authSource?: AuthSource
           title?: string
           thumbnail?: string
           isLive?: boolean
@@ -193,6 +207,10 @@ declare global {
       resumeAll: () => Promise<void>
       setConcurrency: (value: number) => Promise<void>
       getConcurrency: () => Promise<number>
+      getCookieVaultSummary: () => Promise<CookieVaultSummary>
+      importCookiesFile: () => Promise<CookieImportResult>
+      removeCookieVaultPlatform: (platformId: CookieVaultPlatformId) => Promise<CookieVaultSummary>
+      clearCookieVault: () => Promise<CookieVaultSummary>
 
       openFolder: (filePath: string) => Promise<void>
       openFile: (filePath: string) => Promise<void>

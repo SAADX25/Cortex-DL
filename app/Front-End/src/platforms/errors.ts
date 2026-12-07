@@ -1,4 +1,5 @@
-// Maps structured platform error codes (YouTube, Threads, Pinterest) to localized UI strings.
+// Maps structured platform error codes (YouTube, Threads, Pinterest, and platform auth) to localized UI strings.
+import { PLATFORM_AUTH_REQUIRED_CODE, platformAuthErrorCode } from '../../../Shared/cookieVault'
 import {
   PINTEREST_INVALID_URL_CODE,
   PINTEREST_NETWORK_ERROR_CODE,
@@ -35,6 +36,7 @@ export type PlatformErrorMessages = Pick<
   | 'pinterest_unavailable'
   | 'pinterest_invalid_url'
   | 'pinterest_network_error'
+  | 'platform_auth_required'
 >
 
 export function youtubeErrorMessage(
@@ -110,6 +112,15 @@ export function pinterestErrorMessage(
   }
 }
 
+export function platformAuthErrorMessage(
+  error: unknown,
+  messages: Pick<PlatformErrorMessages, 'platform_auth_required'>,
+): string | null {
+  return platformAuthErrorCode(error) === PLATFORM_AUTH_REQUIRED_CODE
+    ? messages.platform_auth_required
+    : null
+}
+
 export function platformErrorMessage(
   error: unknown,
   messages: PlatformErrorMessages,
@@ -117,6 +128,7 @@ export function platformErrorMessage(
   return (
     pinterestErrorMessage(error, messages) ??
     threadsErrorMessage(error, messages) ??
+    platformAuthErrorMessage(error, messages) ??
     youtubeErrorMessage(error, messages)
   )
 }

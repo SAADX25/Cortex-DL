@@ -1,5 +1,5 @@
 // Preview stream URL validation, media error formatting, and fallback lifecycle for the visual trimmer.
-export function logPreviewFailure(reason: string): void {
+function logPreviewFailure(reason: string): void {
   console.error('[Visual Trim]', reason)
   if (typeof window !== 'undefined') window.cortexDl?.logPreviewError?.(reason)
 }

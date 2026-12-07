@@ -18,7 +18,7 @@ interface LibraryState {
   artworkInfo: Record<string, boolean>
   artworkTask: ArtworkTask | null
   setArtworkInfo: (id: string, embedded: boolean) => void
-  refresh: () => Promise<void>
+  refresh: (options?: { revalidateArtwork?: boolean }) => Promise<void>
   checkFiles: (ids: string[]) => Promise<void>
   importFiles: (paths?: string[]) => Promise<void>
   remove: (id: string) => Promise<void>
@@ -34,6 +34,29 @@ interface LibraryState {
 let revision = 0
 
 let refreshPending: Promise<void> | null = null
+
+function itemsUnchanged(prev: LibraryMediaItem[], next: LibraryMediaItem[]): boolean {
+  if (prev.length !== next.length) return false
+  for (let i = 0; i < prev.length; i++) {
+    const a = prev[i],
+      b = next[i]
+    if (
+      a.id !== b.id ||
+      a.filePath !== b.filePath ||
+      a.name !== b.name ||
+      a.kind !== b.kind ||
+      a.size !== b.size ||
+      a.addedAt !== b.addedAt ||
+      a.lastPlayedAt !== b.lastPlayedAt ||
+      a.availability !== b.availability ||
+      a.artwork !== b.artwork ||
+      a.artworkEmbedded !== b.artworkEmbedded
+    ) {
+      return false
+    }
+  }
+  return true
+}
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'MEDIA_LIBRARY_REQUEST_FAILED'
@@ -77,28 +100,34 @@ export const useMediaLibraryStore = create<LibraryState>((set, get) => {
           ? state
           : { artworkInfo: { ...state.artworkInfo, [id]: embedded } },
       ),
-    refresh: () => {
+    refresh: options => {
       if (get().busy) return Promise.resolve()
       if (refreshPending) return refreshPending
+      const revalidateArtwork = options?.revalidateArtwork ?? true
       const current = revision
-      set({ loading: true })
+      const showLoading = !get().loaded || revalidateArtwork
+      if (showLoading) set({ loading: true })
       refreshPending = window.cortexDl
         .listMediaLibrary()
         .then(items => {
-          if (current === revision)
-            set(state => ({
-              items,
+          if (current !== revision) return
+          set(state => {
+            const unchanged = state.loaded && itemsUnchanged(state.items, items)
+            if (unchanged && !revalidateArtwork && state.error === null) return state
+            return {
+              items: unchanged ? state.items : items,
               loaded: true,
               error: null,
-              refreshVersion: state.refreshVersion + 1,
-            }))
+              refreshVersion: revalidateArtwork ? state.refreshVersion + 1 : state.refreshVersion,
+            }
+          })
         })
         .catch(error => {
           if (current === revision) set({ error: errorMessage(error) })
         })
         .finally(() => {
           refreshPending = null
-          set({ loading: false })
+          if (showLoading) set({ loading: false })
         })
       return refreshPending
     },

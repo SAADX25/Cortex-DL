@@ -1,8 +1,9 @@
 // Main-process helpers for filename sanitization, speed sampling, throttled IPC, and process-tree cleanup.
 import log from 'electron-log'
 import { Notification, BrowserWindow } from 'electron'
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import { constants as osConstants, setPriority } from 'node:os'
 import path from 'node:path'
 import { type DownloadTask, type TaskRuntime, UPDATE_CHANNEL } from './types'
 import { updateTaskProgress } from '../../Shared/progressModel'
@@ -24,7 +25,7 @@ export function withExtension(filename: string, extensionWithoutDot: string): st
   return `${base}.${ext}`
 }
 
-export function parseFilenameFromUrl(url: string): string | null {
+function parseFilenameFromUrl(url: string): string | null {
   try {
     const parsed = new URL(url)
     const last = parsed.pathname.split('/').filter(Boolean).at(-1)
@@ -86,23 +87,6 @@ export async function ensureDirectoryExists(directory: string): Promise<void> {
   await fs.mkdir(directory, { recursive: true })
 }
 
-export async function getFileSizeIfExists(filePath: string): Promise<number> {
-  try {
-    const stat = await fs.stat(filePath)
-    return stat.size
-  } catch {
-    return 0
-  }
-}
-
-export function parseTotalFromContentRange(value: string | null): number | null {
-  if (!value) return null
-  const match = /^bytes\s+\d+-\d+\/(\d+|\*)$/i.exec(value.trim())
-  if (!match || match[1] === '*') return null
-  const total = Number(match[1])
-  return Number.isFinite(total) && total > 0 ? total : null
-}
-
 export function sendUpdate(win: BrowserWindow | null, task: DownloadTask): void {
   updateTaskProgress(task)
   if (!win || win.isDestroyed()) return
@@ -152,18 +136,6 @@ export function throttledSendUpdate(
   return false
 }
 
-export function flushPendingIpc(taskId: string): void {
-  const pending = pendingTrailing.get(taskId)
-  if (!pending) return
-
-  clearTimeout(pending.timer)
-  pendingTrailing.delete(taskId)
-
-  if (!pending.win.isDestroyed()) {
-    pending.win.webContents.send(UPDATE_CHANNEL, pending.task)
-  }
-}
-
 function schedulePendingTrailing(
   task: DownloadTask,
   win: BrowserWindow,
@@ -197,6 +169,20 @@ export function sendNotification(title: string, body: string): void {
   if (Notification.isSupported()) {
     new Notification({ title, body }).show()
   }
+}
+
+// Keep background media/download subprocesses below Electron UI priority so heavy CPU/disk work never freezes navigation.
+export function lowerProcessPriority(child: ChildProcess | null | undefined): void {
+  if (!child) return
+  const apply = () => {
+    try {
+      if (child.pid) setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL)
+    } catch {
+      // Ignore OS priority errors when the process already exited or lacks permission.
+    }
+  }
+  if (child.pid) apply()
+  else if (typeof child.once === 'function') child.once('spawn', apply)
 }
 
 // Windows needs taskkill /T; POSIX children run in their own process group.

@@ -3,7 +3,7 @@ import { normalizeAnalysisUrl } from '../../../Shared/analysisUrl'
 import log from 'electron-log'
 import { engineExecutionFailed } from '../engines/engineManager'
 import { spawn } from 'node:child_process'
-import { killProcessTree } from '../utils'
+import { killProcessTree, lowerProcessPriority } from '../utils'
 import { StringDecoder } from 'node:string_decoder'
 
 type Job<T> = { controller: AbortController; users: number; promise: Promise<T> }
@@ -15,6 +15,9 @@ export class AnalysisCoordinator<T> {
   private queue: (() => void)[] = []
   invalidate(input: string, scope = ''): void {
     this.cache.delete(`${normalizeAnalysisUrl(input)}\0${scope}`)
+  }
+  clear(): void {
+    this.cache.clear()
   }
   constructor(
     private limit = 3,
@@ -179,6 +182,7 @@ export function extractAnalysis(
       detached: process.platform !== 'win32',
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     })
+    lowerProcessPriority(child)
     child.on('error', error => engineExecutionFailed('yt-dlp', error))
     child.once('spawn', () => analysisTiming('ytdlpStartupMs', start))
     let output = ''

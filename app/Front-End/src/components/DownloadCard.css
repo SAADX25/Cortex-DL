@@ -13,6 +13,8 @@
   position: relative;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 155px;
 }
 
 .dc-card:hover {
@@ -34,6 +36,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  contain: strict;
 }
 
 .dc-thumb-bg {
@@ -43,7 +46,7 @@
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
-  filter: blur(14px) brightness(0.7);
+  filter: blur(10px) brightness(0.7);
   opacity: 0.85 !important;
   z-index: 1 !important;
   transform: scale(1.2);

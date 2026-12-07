@@ -190,6 +190,20 @@ contextBridge.exposeInMainWorld('cortexDl', {
   getConcurrency(): Promise<number> {
     return ipcRenderer.invoke('cortexdl:get-concurrency')
   },
+  getCookieVaultSummary(): Promise<import('../../Shared/cookieVault').CookieVaultSummary> {
+    return invokeRendererSafe('cortexdl:cookies:summary')
+  },
+  importCookiesFile(): Promise<import('../../Shared/cookieVault').CookieImportResult> {
+    return invokeRendererSafe('cortexdl:cookies:import')
+  },
+  removeCookieVaultPlatform(
+    platformId: import('../../Shared/cookieVault').CookieVaultPlatformId,
+  ): Promise<import('../../Shared/cookieVault').CookieVaultSummary> {
+    return invokeRendererSafe('cortexdl:cookies:remove-platform', platformId)
+  },
+  clearCookieVault(): Promise<import('../../Shared/cookieVault').CookieVaultSummary> {
+    return invokeRendererSafe('cortexdl:cookies:clear')
+  },
   openFolder(filePath: string): Promise<void> {
     return ipcRenderer.invoke('cortexdl:open-folder', filePath)
   },

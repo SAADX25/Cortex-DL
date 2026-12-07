@@ -125,6 +125,8 @@ app/Front-End/
 │   │   ├── ArtworkProgress.css                                    # Styles for ArtworkProgress
 │   │   ├── ArtworkProgress.tsx                                    # Cover-editing progress feedback
 │   │   ├── ConfirmModal.tsx                                       # Reusable confirmation dialog
+│   │   ├── CookiesVaultCard.css                                   # Styles for Encrypted Cookies Vault card and modal
+│   │   ├── CookiesVaultCard.tsx                                   # Encrypted Cookies Vault management and import UI
 │   │   ├── CustomDropdown.tsx                                     # Reusable dropdown control
 │   │   ├── DownloadCard.css                                       # Styles for DownloadCard
 │   │   ├── DownloadCard.tsx                                       # One task, progress and task actions
@@ -252,6 +254,7 @@ app/Back-End/electron/
 ├── services/
 │   ├── analysisService.ts                                         # Analysis coordination, cancellation and caching
 │   ├── artworkService.ts                                          # Embedded covers, rollback and cache refresh
+│   ├── cookieVaultService.ts                                      # Windows DPAPI-encrypted cookies.txt vault and scoped temp runner
 │   ├── mediaService.ts                                            # Probe, convert, validate and serve media operations
 │   ├── thumbnailService.ts                                        # Thumbnails, image probes and preview extraction
 │   └── updateService.ts                                           # App update check, download, cancel and install controller
@@ -346,6 +349,7 @@ app/Shared/
 │   └── youtubeMusic.ts                                            # YouTube Music URL matching and metadata
 ├── analysisUrl.ts                                                 # Facade re-exporting platform URL helpers from Shared/platforms/
 ├── appUpdate.ts                                                   # App update state, progress and release-notes sanitization
+├── cookieVault.ts                                                 # Netscape cookies.txt parser, merger and per-URL scoper
 ├── downloadSubtitles.ts                                           # Subtitle file and merge format contracts
 ├── frameRate.ts                                                   # Parse frame rates and select video streams
 ├── localSubtitles.ts                                              # Subtitle jobs, models, languages and validation
@@ -353,7 +357,6 @@ app/Shared/
 ├── pinterestErrors.ts                                             # Facade re-exporting Pinterest error codes
 ├── progressModel.ts                                               # Phase and overall progress presentation
 ├── subtitleCues.ts                                                # Cue validation, parsing and SRT/VTT serialization
-├── threadsErrors.ts                                               # Facade re-exporting Threads error codes
 ├── types.ts                                                       # Tasks, formats, analysis results and IPC channels
 └── youtubeErrors.ts                                               # Facade re-exporting YouTube error codes
 ```
@@ -446,9 +449,11 @@ app/tests/
 ├── appUpdate.test.cjs                                             # App updater state, IPC guards and UI layout
 ├── artwork.test.cjs                                               # Covers, rollback and external-player caches
 ├── auditHardening.test.cjs                                        # Security boundaries, DirectEngine resume and store invariants
+├── cookieVault.test.cjs                                           # DPAPI cookie vault, URL scoping and private-link auth
 ├── downloader.test.cjs                                            # Attempts, recovery, quality and provider errors
 ├── engines.test.cjs                                               # Provisioning, receipts and network failures
 ├── mediaLibrary.test.cjs                                          # Catalog, import, thumbnails and library IPC
+├── performance.test.cjs                                           # Batched hydration, hidden-tab IPC and worker priority
 ├── pinterest.test.cjs                                             # Pinterest/pin.it resolution, previews, formats and CMAF flags
 ├── platforms.test.cjs                                             # 10-platform registry, CORS, headers and backend policies
 ├── playerAndUi.test.cjs                                           # Playback, windows, controls and trim previews

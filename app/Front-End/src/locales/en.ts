@@ -163,6 +163,62 @@ export const en: Translations = {
     'Could not access this Pinterest pin. It may be deleted, private, or unavailable.',
   pinterest_invalid_url: 'Invalid Pinterest link. Please paste a Pinterest video pin or board URL.',
   pinterest_network_error: 'Could not reach Pinterest. Check your connection and try again.',
+  platform_auth_required:
+    'This link is private, age-restricted, or requires login. Import a cookies.txt file below (encrypted safely on your device) to analyze and download it.',
+
+  cookies: {
+    sectionTitle: 'Cookies',
+    encryptionUnavailable: 'OS encryption is unavailable on this device.',
+    importBtn: 'Import cookies.txt',
+    addMoreBtn: 'Add / Merge cookies.txt',
+    importing: 'Importing…',
+    getExtensionBtn: 'Get Chrome Extension',
+    clearAllBtn: 'Clear All',
+    clearConfirmTitle: 'Clear Saved Cookies?',
+    clearConfirmDesc:
+      'This permanently deletes the encrypted cookie vault from Cortex DL. You can import fresh cookies anytime.',
+    activePlatforms: 'Active Sites ({count} cookies)',
+    step1: 'Install "Get cookies.txt LOCALLY" in Chrome or Edge',
+    step2: 'Open Facebook, Instagram, YouTube, or TikTok while signed in and click Export',
+    step3:
+      'Import the .txt file here — Cortex DL encrypts it safely (you can delete the .txt file afterwards)',
+    mergeNote:
+      'You can import multiple files — Cortex DL merges them securely and scopes each site to its own cookies only.',
+    removePlatformAria: 'Remove {platform} cookies',
+    pillLabel: 'Cookies',
+    pillActive: 'Cookies ({count})',
+    pillTooltip: 'Manage cookies for private & age-restricted videos',
+    modalTitle: 'Cookies Vault',
+    closeModal: 'Close',
+    importedReanalyzeToast: 'Encrypted & saved {count} cookies — re-analyzing link!',
+    importedToast: 'Encrypted & saved {count} cookies safely.',
+    clearedToast: 'Saved cookies cleared.',
+    removedPlatformToast: 'Removed {platform} cookies.',
+    platforms: {
+      facebook: 'Facebook',
+      instagram: 'Instagram',
+      youtube: 'YouTube',
+      tiktok: 'TikTok',
+      x: 'X (Twitter)',
+      threads: 'Threads',
+      pinterest: 'Pinterest',
+      reddit: 'Reddit',
+      kick: 'Kick',
+      other: 'Other Sites',
+    },
+    errors: {
+      COOKIE_FILE_TOO_LARGE: 'This cookies file exceeds the 8 MB safety limit.',
+      COOKIE_FILE_INVALID_FORMAT:
+        'Invalid file format. Please export a Netscape cookies.txt file using "Get cookies.txt LOCALLY".',
+      COOKIE_FILE_EMPTY: 'This cookies file does not contain any cookie entries.',
+      COOKIE_FILE_EXPIRED:
+        'All cookies in this file have expired. Export a fresh cookies.txt while signed in.',
+      COOKIE_VAULT_ENCRYPTION_UNAVAILABLE:
+        'Device encryption (Windows DPAPI) is unavailable, so cookies could not be stored securely.',
+      COOKIE_VAULT_READ_ERROR:
+        'Could not read the selected file. Check that it exists and try again.',
+    },
+  },
   health_title: 'App readiness',
   health_desc: 'Checks the components required for Windows analysis and downloads.',
   health_refresh: 'Run again',
@@ -655,7 +711,10 @@ export const en: Translations = {
       markReviewed: 'Mark as reviewed',
       markReviewedAria: 'Mark caption reviewed',
       errors: {
-        YOUTUBE_AUTH_REQUIRED: 'This video requires sign-in. Choose a local video file instead.',
+        YOUTUBE_AUTH_REQUIRED:
+          'This video requires sign-in. Import a cookies.txt file or choose a local video file.',
+        PLATFORM_AUTH_REQUIRED:
+          'This link is private or requires login. Import a cookies.txt file or choose a local video file.',
         YOUTUBE_NETWORK_ERROR: 'Could not reach the video provider. Check your connection.',
         YOUTUBE_RATE_LIMITED: 'The video provider limited requests. Wait before retrying.',
         PINTEREST_NO_MEDIA:

@@ -159,6 +159,61 @@ export const ar: Translations = {
   pinterest_invalid_url:
     'رابط Pinterest غير صالح. الصق رابط منشور فيديو (Pin) أو لوحة (Board) من Pinterest.',
   pinterest_network_error: 'تعذر الاتصال بـ Pinterest. تحقق من الشبكة ثم أعد المحاولة.',
+  platform_auth_required:
+    'هذا الرابط خاص أو مقيّد بالعمر أو يتطلب تسجيل الدخول. استورد ملف cookies.txt من الزر أدناه (يُحفظ مشفّرًا بأمان على جهازك) لتحليله وتنزيله.',
+
+  cookies: {
+    sectionTitle: 'الكوكيز',
+    encryptionUnavailable: 'تشفير النظام غير متاح على هذا الجهاز.',
+    importBtn: 'استيراد cookies.txt',
+    addMoreBtn: 'إضافة / دمج cookies.txt',
+    importing: 'جارٍ الاستيراد…',
+    getExtensionBtn: 'تحميل إضافة Chrome',
+    clearAllBtn: 'مسح الكل',
+    clearConfirmTitle: 'مسح جميع الكوكيز المحفوظة؟',
+    clearConfirmDesc:
+      'سيتم حذف خزنة الكوكيز المشفّرة نهائيًا من Cortex DL. يمكنك استيراد ملفات جديدة في أي وقت.',
+    activePlatforms: 'المواقع المفعّلة ({count} كوكيز)',
+    step1: 'ثبّت إضافة «Get cookies.txt LOCALLY» في Chrome أو Edge',
+    step2: 'افتح فيسبوك أو إنستغرام أو يوتيوب أو تيك توك وأنت مسجّل الدخول ثم اضغط Export',
+    step3:
+      'استورد ملف .txt هنا — سيقوم Cortex DL بتشفيره وحفظه بأمان (ويمكنك حذف الملف الأصلي بعدها)',
+    mergeNote:
+      'يمكنك استيراد أكثر من ملف — يدمجها البرنامج بأمان ولا يرسل لكل موقع إلا كوكيزه فقط.',
+    removePlatformAria: 'إزالة كوكيز {platform}',
+    pillLabel: 'كوكيز',
+    pillActive: 'كوكيز ({count})',
+    pillTooltip: 'إدارة الكوكيز للروابط الخاصة والمقيّدة',
+    modalTitle: 'خزنة الكوكيز',
+    closeModal: 'إغلاق',
+    importedReanalyzeToast: 'تم تشفير وحفظ {count} كوكيز — جارٍ إعادة تحليل الرابط!',
+    importedToast: 'تم تشفير وحفظ {count} كوكيز بأمان.',
+    clearedToast: 'تم مسح جميع الكوكيز المحفوظة.',
+    removedPlatformToast: 'تمت إزالة كوكيز {platform}.',
+    platforms: {
+      facebook: 'فيسبوك',
+      instagram: 'إنستغرام',
+      youtube: 'يوتيوب',
+      tiktok: 'تيك توك',
+      x: 'X (تويتر)',
+      threads: 'ثريدز',
+      pinterest: 'بنترست',
+      reddit: 'ريديت',
+      kick: 'كيك',
+      other: 'مواقع أخرى',
+    },
+    errors: {
+      COOKIE_FILE_TOO_LARGE: 'حجم ملف الكوكيز يتجاوز الحد الآمن (8 ميغابايت).',
+      COOKIE_FILE_INVALID_FORMAT:
+        'صيغة الملف غير صالحة. يرجى تصدير ملف Netscape cookies.txt باستخدام إضافة «Get cookies.txt LOCALLY».',
+      COOKIE_FILE_EMPTY: 'ملف الكوكيز فارغ ولا يحتوي على أي بيانات جلسة.',
+      COOKIE_FILE_EXPIRED:
+        'انتهت صلاحية جميع الكوكيز في هذا الملف. صدّر ملف cookies.txt جديدًا وأنت مسجّل الدخول.',
+      COOKIE_VAULT_ENCRYPTION_UNAVAILABLE:
+        'تشفير النظام (Windows DPAPI) غير متاح، لذلك تعذّر حفظ الكوكيز بأمان.',
+      COOKIE_VAULT_READ_ERROR: 'تعذّرت قراءة الملف المختار. تأكد من وجوده وحاول مجددًا.',
+    },
+  },
   health_title: 'فحص جاهزية التطبيق',
   health_desc: 'يتحقق من المكونات المطلوبة للتحليل والتنزيل على Windows.',
   health_refresh: 'إعادة الفحص',
@@ -646,7 +701,10 @@ export const ar: Translations = {
       markReviewed: 'تأكيد المراجعة',
       markReviewedAria: 'تأكيد مراجعة المقطع',
       errors: {
-        YOUTUBE_AUTH_REQUIRED: 'هذا الفيديو يتطلب تسجيل الدخول. اختر ملف فيديو من جهازك.',
+        YOUTUBE_AUTH_REQUIRED:
+          'هذا الفيديو يتطلب تسجيل الدخول. استورد ملف cookies.txt أو اختر ملف فيديو من جهازك.',
+        PLATFORM_AUTH_REQUIRED:
+          'هذا الرابط خاص أو يتطلب تسجيل الدخول. استورد ملف cookies.txt أو اختر ملف فيديو من جهازك.',
         YOUTUBE_NETWORK_ERROR: 'تعذر الاتصال بمصدر الفيديو. تحقق من اتصال الإنترنت.',
         YOUTUBE_RATE_LIMITED: 'مصدر الفيديو قيّد الطلبات مؤقتًا. انتظر قبل المحاولة.',
         PINTEREST_NO_MEDIA:

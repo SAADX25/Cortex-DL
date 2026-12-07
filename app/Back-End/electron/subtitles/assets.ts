@@ -74,7 +74,7 @@ export class SubtitleAssets {
     const found = Object.fromEntries(
       await Promise.all(keys.map(async key => [key, !!(await this.locate(key))])),
     )
-    const gpu = await detectNvidiaGpu()
+    const gpu = await detectNvidiaGpu(undefined, { maxAgeMs: 60_000 })
     const cpuName = os.cpus()[0]?.model.replace(/\s+/g, ' ').trim()
     return {
       speech: {

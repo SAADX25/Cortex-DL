@@ -1,5 +1,5 @@
 // Download task card; high-frequency progress updates mutate DOM refs directly to skip React re-renders
-import React, { useRef, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import {
   Play,
   FolderOpen,
@@ -79,6 +79,8 @@ const DownloadCard: React.FC<DownloadCardProps> = props => {
   const progressBarRef = useRef<HTMLDivElement>(null)
   const speedTextRef = useRef<HTMLSpanElement>(null)
   const percentTextRef = useRef<HTMLSpanElement>(null)
+  const sizeTextRef = useRef<HTMLSpanElement>(null)
+  const etaTextRef = useRef<HTMLSpanElement>(null)
   const [thumbnailAspect, setThumbnailAspect] = useState<{ source: string; ratio: number } | null>(
     null,
   )
@@ -87,7 +89,25 @@ const DownloadCard: React.FC<DownloadCardProps> = props => {
     progressBarRef,
     speedTextRef,
     percentTextRef,
+    sizeTextRef,
+    etaTextRef,
   })
+
+  const thumbnailSrc = vm?.thumbnail ?? null
+  const handleThumbLoad = useCallback(
+    (event: React.SyntheticEvent<HTMLImageElement>) => {
+      const image = event.currentTarget
+      if (thumbnailSrc && image.naturalWidth > 0 && image.naturalHeight > 0) {
+        const ratio = image.naturalWidth / image.naturalHeight
+        setThumbnailAspect(current =>
+          current?.source === thumbnailSrc && current.ratio === ratio
+            ? current
+            : { source: thumbnailSrc, ratio },
+        )
+      }
+    },
+    [thumbnailSrc],
+  )
 
   if (!vm) return null
 
@@ -106,22 +126,7 @@ const DownloadCard: React.FC<DownloadCardProps> = props => {
         className={`dc-thumb${isPortrait ? ' portrait' : ''}${isShort && aspect !== null && aspect >= 1 ? ' short-letterboxed' : ''}`}
       >
         {vm.thumbnail ? (
-          <SmartImage
-            src={vm.thumbnail}
-            alt={vm.title}
-            withBlurBg
-            onLoad={event => {
-              const image = event.currentTarget
-              if (vm.thumbnail && image.naturalWidth > 0 && image.naturalHeight > 0) {
-                const ratio = image.naturalWidth / image.naturalHeight
-                setThumbnailAspect(current =>
-                  current?.source === vm.thumbnail && current.ratio === ratio
-                    ? current
-                    : { source: vm.thumbnail!, ratio },
-                )
-              }
-            }}
-          />
+          <SmartImage src={vm.thumbnail} alt={vm.title} withBlurBg onLoad={handleThumbLoad} />
         ) : (
           <div className="dc-thumb-placeholder">
             {AUDIO_FORMATS.includes(vm.formatTag as (typeof AUDIO_FORMATS)[number]) ? (
@@ -171,12 +176,12 @@ const DownloadCard: React.FC<DownloadCardProps> = props => {
               )}
               {vm.sizeLabel && (
                 <span className="dc-stat" dir="ltr">
-                  <HardDrive size={13} /> {vm.sizeLabel}
+                  <HardDrive size={13} /> <span ref={sizeTextRef}>{vm.sizeLabel}</span>
                 </span>
               )}
               {vm.etaLabel && vm.etaLabel !== '--:--' && (
                 <span className="dc-stat" dir="ltr">
-                  <Clock3 size={13} /> {vm.etaLabel}
+                  <Clock3 size={13} /> <span ref={etaTextRef}>{vm.etaLabel}</span>
                 </span>
               )}
             </div>

@@ -6,7 +6,22 @@ import log from 'electron-log'
 import { spawn } from 'node:child_process'
 import { type DownloadManager } from '../downloadManager'
 import { AUDIO_FORMATS, VIDEO_FORMATS, type StartInput } from '../types'
-import { updateYtdlp, getYtdlpVersion, checkJsRuntime } from '../engines/ytdlpService'
+import {
+  updateYtdlp,
+  getYtdlpVersion,
+  checkJsRuntime,
+  clearYtdlpAnalysisState,
+} from '../engines/ytdlpService'
+import {
+  isValidCookieVaultPlatformId,
+  type CookieVaultPlatformId,
+} from '../../../Shared/cookieVault'
+import {
+  clearCookieVault,
+  getCookieVaultSummary,
+  importCookiesFromFile,
+  removeCookieVaultPlatform,
+} from '../services/cookieVaultService'
 import { db } from '../db'
 import { registerDownloadSubtitleIpc } from '../subtitles/downloadMergeIpc'
 import { registerMediaLibraryIpc } from './mediaLibraryIpc'
@@ -108,6 +123,9 @@ export function validateDownloadInput(input: StartInput): void {
     (typeof input.trimMode !== 'string' || !ALLOWED_TRIM_MODES.has(input.trimMode))
   ) {
     throw new Error('Invalid trim mode')
+  }
+  if (input.authSource !== undefined && input.authSource !== 'vault') {
+    throw new Error('Invalid auth source')
   }
 }
 
@@ -297,6 +315,44 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle('cortexdl:get-concurrency', async () => {
     if (!getDownloads()) await waitForEngines()
     return getDownloads()?.getMaxConcurrent() ?? 3
+  })
+
+  ipcMain.handle('cortexdl:cookies:summary', async () => getCookieVaultSummary())
+
+  ipcMain.handle('cortexdl:cookies:import', async () => {
+    const win = getWin()
+    if (!win) {
+      return { success: false, canceled: true, summary: await getCookieVaultSummary() }
+    }
+    const picked = await dialog.showOpenDialog(win, {
+      title: 'Import cookies.txt',
+      properties: ['openFile'],
+      filters: [{ name: 'Cookies File (*.txt)', extensions: ['txt'] }],
+    })
+    if (picked.canceled || !picked.filePaths[0]) {
+      return { success: false, canceled: true, summary: await getCookieVaultSummary() }
+    }
+    const result = await importCookiesFromFile(picked.filePaths[0])
+    if (result.success) clearYtdlpAnalysisState()
+    return result
+  })
+
+  ipcMain.handle(
+    'cortexdl:cookies:remove-platform',
+    async (_event, platformId: CookieVaultPlatformId) => {
+      if (!isValidCookieVaultPlatformId(platformId)) {
+        throw new Error('Invalid cookie vault platform')
+      }
+      const summary = await removeCookieVaultPlatform(platformId)
+      clearYtdlpAnalysisState()
+      return summary
+    },
+  )
+
+  ipcMain.handle('cortexdl:cookies:clear', async () => {
+    const summary = await clearCookieVault()
+    clearYtdlpAnalysisState()
+    return summary
   })
 
   const openExistingDirectory = async (dirPath: string): Promise<boolean> => {

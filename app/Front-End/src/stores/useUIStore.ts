@@ -25,6 +25,7 @@ const DEFAULT_MODAL_CONFIG: ModalConfig = {
 
 interface UIStoreState {
   activeTab: ActiveTab
+  visitedTabs: Set<ActiveTab>
   setActiveTab: (tab: ActiveTab) => void
 
   directory: string | null
@@ -63,7 +64,15 @@ let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 export const useUIStore = create<UIStoreState>((set, get) => ({
   activeTab: 'add',
-  setActiveTab: tab => set({ activeTab: tab }),
+  visitedTabs: new Set<ActiveTab>(['add']),
+  setActiveTab: tab =>
+    set(state => {
+      if (state.activeTab === tab && state.visitedTabs.has(tab)) return state
+      if (state.visitedTabs.has(tab)) return { activeTab: tab }
+      const visitedTabs = new Set(state.visitedTabs)
+      visitedTabs.add(tab)
+      return { activeTab: tab, visitedTabs }
+    }),
 
   directory: typeof localStorage !== 'undefined' ? localStorage.getItem('cortex-directory') : null,
   setDirectory: dir => {
@@ -124,25 +133,3 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
   mediaPlayerFloating: false,
   setMediaPlayerFloating: floating => set({ mediaPlayerFloating: floating }),
 }))
-
-export const useActiveTab = () => useUIStore(s => s.activeTab)
-
-export const useSetActiveTab = () => useUIStore(s => s.setActiveTab)
-
-export const useDirectory = () => useUIStore(s => s.directory)
-
-export const useGlobalError = () => useUIStore(s => s.globalError)
-
-export const useBatchItems = () => useUIStore(s => s.batchItems)
-
-export const useToast = () => useUIStore(s => s.toastMsg)
-
-export const useUrl = () => useUIStore(s => s.url)
-
-export const useAnalyzeResult = () => useUIStore(s => s.analyzeResult)
-
-export const useAnalyzing = () => useUIStore(s => s.analyzing)
-
-export const useModalConfig = () => useUIStore(s => s.modalConfig)
-
-export const useMediaPlayerFile = () => useUIStore(s => s.mediaPlayerFile)

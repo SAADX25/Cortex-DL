@@ -78,6 +78,7 @@ const SmartImage: React.FC<SmartImageProps> = ({
             alt=""
             className={bgClassName}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             aria-hidden="true"
             onError={() => setBgFailedForSrc(finalSrc)}
@@ -88,6 +89,7 @@ const SmartImage: React.FC<SmartImageProps> = ({
           src={finalSrc}
           alt={alt}
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={onImageError}
           {...rest}
@@ -102,6 +104,7 @@ const SmartImage: React.FC<SmartImageProps> = ({
       src={finalSrc}
       alt={alt}
       loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={onImageError}
       {...rest}

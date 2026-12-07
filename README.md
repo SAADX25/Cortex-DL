@@ -108,6 +108,8 @@
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/ArtworkProgress.css">ArtworkProgress.css</a>  # Styles for ArtworkProgress
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/ArtworkProgress.tsx">ArtworkProgress.tsx</a>  # Cover-editing progress feedback
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/ConfirmModal.tsx">ConfirmModal.tsx</a>     # Reusable confirmation dialog
+│   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/CookiesVaultCard.css">CookiesVaultCard.css</a>             # Styles for Encrypted Cookies Vault card &amp; modal
+│   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/CookiesVaultCard.tsx">CookiesVaultCard.tsx</a>             # Encrypted Cookies Vault management &amp; import UI
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/CustomDropdown.tsx">CustomDropdown.tsx</a>   # Reusable dropdown control
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/DownloadCard.css">DownloadCard.css</a>     # Styles for DownloadCard
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Front-End/src/components/DownloadCard.tsx">DownloadCard.tsx</a>     # One task, progress and task actions
@@ -267,9 +269,10 @@
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/ipc/mediaHandlers.ts">mediaHandlers.ts</a>     # FPS, subtitle probe &amp; teardown IPC
 │   │       │   └── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/ipc/mediaLibraryIpc.ts">mediaLibraryIpc.ts</a>   # Library and cover-artwork request handlers
 │   │       │
-│   │       ├── 📁 <a href="https://github.com/SAADX25/Cortex-DL/tree/master/app/Back-End/electron/services"><b>services/</b></a>                # Analysis, media &amp; update services
+│   │       ├── 📁 <a href="https://github.com/SAADX25/Cortex-DL/tree/master/app/Back-End/electron/services"><b>services/</b></a>                # Analysis, cookies, media &amp; update services
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/services/analysisService.ts">analysisService.ts</a>   # Analysis coordination, cancellation and caching
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/services/artworkService.ts">artworkService.ts</a>    # Embedded covers, rollback and cache refresh
+│   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/services/cookieVaultService.ts">cookieVaultService.ts</a>            # Windows DPAPI-encrypted cookies.txt vault &amp; scoped temp runner
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/services/mediaService.ts">mediaService.ts</a>      # Probe, convert, validate and serve media operations
 │   │       │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/services/thumbnailService.ts">thumbnailService.ts</a>  # Thumbnails, image probes and preview extraction
 │   │       │   └── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Back-End/electron/services/updateService.ts">updateService.ts</a>     # App update check, download &amp; install
@@ -289,6 +292,7 @@
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/types.ts">types.ts</a>                     # Tasks, formats, analysis results and IPC channels
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/progressModel.ts">progressModel.ts</a>             # Phase and overall progress presentation
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/appUpdate.ts">appUpdate.ts</a>                 # App update state &amp; release-notes model
+│   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/cookieVault.ts">cookieVault.ts</a>               # Netscape cookies.txt parser, merger &amp; per-URL scoper
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/analysisUrl.ts">analysisUrl.ts</a>               # Platform URL helper facade
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/mediaLibrary.ts">mediaLibrary.ts</a>              # Library items, extensions and cover capabilities
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/frameRate.ts">frameRate.ts</a>                 # Parse frame rates and select video streams
@@ -296,7 +300,6 @@
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/subtitleCues.ts">subtitleCues.ts</a>              # Cue validation, parsing and SRT/VTT serialization
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/downloadSubtitles.ts">downloadSubtitles.ts</a>         # Subtitle file and merge format contracts
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/youtubeErrors.ts">youtubeErrors.ts</a>             # Facade re-exporting YouTube error codes
-│   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/threadsErrors.ts">threadsErrors.ts</a>             # Facade re-exporting Threads error codes
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/Shared/pinterestErrors.ts">pinterestErrors.ts</a>           # Facade re-exporting Pinterest error codes
 │   │   │
 │   │   └── 📁 <a href="https://github.com/SAADX25/Cortex-DL/tree/master/app/Shared/platforms"><b>platforms/</b></a>                   # Per-platform rules &amp; CORS (10)
@@ -324,15 +327,17 @@
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/scripts/third-party-notices.cjs">third-party-notices.cjs</a>      # Generate production dependency notices
 │   │   └── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/scripts/verify-release.cjs">verify-release.cjs</a>           # Check versions and installer metadata
 │   │
-│   ├── 📁 <a href="https://github.com/SAADX25/Cortex-DL/tree/master/app/tests"><b>tests/</b></a>                           # 13 test suites &amp; fixtures
+│   ├── 📁 <a href="https://github.com/SAADX25/Cortex-DL/tree/master/app/tests"><b>tests/</b></a>                           # 15 test suites &amp; fixtures
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/register-ts.cjs">register-ts.cjs</a>              # Load TypeScript modules in Node tests
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/analysisActivity.test.cjs">analysisActivity.test.cjs</a>    # Analysis stages, pending UI and stale results
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/appUpdate.test.cjs">appUpdate.test.cjs</a>           # App updater state, IPC guards and UI layout
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/artwork.test.cjs">artwork.test.cjs</a>             # Covers, rollback and external-player caches
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/auditHardening.test.cjs">auditHardening.test.cjs</a>      # Security, DirectEngine resume &amp; stores
+│   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/cookieVault.test.cjs">cookieVault.test.cjs</a>         # DPAPI cookie vault, URL scoping &amp; private links
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/downloader.test.cjs">downloader.test.cjs</a>          # Attempts, recovery, quality and provider errors
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/engines.test.cjs">engines.test.cjs</a>             # Provisioning, receipts and network failures
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/mediaLibrary.test.cjs">mediaLibrary.test.cjs</a>        # Catalog, import, thumbnails and library IPC
+│   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/performance.test.cjs">performance.test.cjs</a>         # Batched hydration, hidden-tab IPC &amp; worker priority
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/pinterest.test.cjs">pinterest.test.cjs</a>           # Pinterest/pin.it, previews &amp; CMAF flags
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/platforms.test.cjs">platforms.test.cjs</a>           # 10-site registry, CORS &amp; backend rules
 │   │   ├── 📄 <a href="https://github.com/SAADX25/Cortex-DL/blob/master/app/tests/playerAndUi.test.cjs">playerAndUi.test.cjs</a>         # Playback, windows, controls and trim previews

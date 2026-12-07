@@ -27,7 +27,21 @@ async function isDirectoryWritable(directory: string): Promise<boolean> {
   }
 }
 
-export async function getAppHealthCheck(
+let pendingHealthCheck: Promise<AppHealthCheck> | null = null
+
+export function getAppHealthCheck(
+  mediaPort: number,
+  mediaToken: string,
+  uiReady?: Promise<unknown>,
+): Promise<AppHealthCheck> {
+  if (pendingHealthCheck) return pendingHealthCheck
+  pendingHealthCheck = computeAppHealthCheck(mediaPort, mediaToken, uiReady).finally(() => {
+    pendingHealthCheck = null
+  })
+  return pendingHealthCheck
+}
+
+async function computeAppHealthCheck(
   mediaPort: number,
   mediaToken: string,
   uiReady?: Promise<unknown>,

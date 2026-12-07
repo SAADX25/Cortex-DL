@@ -31,6 +31,12 @@ import {
 import { isPinterestUrl, normalizeAnalysisUrl } from '../../../Shared/analysisUrl'
 import { classifyPinterestError, PINTEREST_NO_MEDIA_CODE } from '../../../Shared/pinterestErrors'
 import {
+  isAuthRequiredError,
+  PLATFORM_AUTH_REQUIRED_CODE,
+  type AuthSource,
+} from '../../../Shared/cookieVault'
+import { withVaultCookieFile } from '../services/cookieVaultService'
+import {
   extractPreview,
   extractPreviewStreams,
   PREVIEW_FORMAT,
@@ -137,6 +143,11 @@ async function prepareYtdlp(): Promise<void> {
 
 // Back off for 60s per URL after YouTube rate-limit, auth, or bot errors to avoid hammering the endpoint.
 const analysisCooldown = new Map<string, { code: string; until: number }>()
+
+export function clearYtdlpAnalysisState(): void {
+  analysisCoordinator.clear()
+  analysisCooldown.clear()
+}
 
 export function assertAnalysisAllowed(input: string): void {
   const key = `${normalizeAnalysisUrl(input)}\0public`
@@ -261,7 +272,7 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
   if (!existsSync(ytdlpPath)) throw new Error('yt-dlp binary not found in the bin directory')
   const isPlaylist = url.toLowerCase().includes('list=') || url.toLowerCase().includes('/playlist')
 
-  const args = [
+  const baseArgs = [
     '--ignore-config',
     '--dump-single-json',
     ...ytdlpCacheArgs(),
@@ -276,21 +287,27 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
   ]
 
   if (isPlaylist) {
-    args.push('--flat-playlist')
+    baseArgs.push('--flat-playlist')
   }
 
-  args.push(...getJsRuntimeArgs())
-
-  args.push(url)
+  baseArgs.push(...getJsRuntimeArgs())
 
   const startMs = Date.now()
   log.info('[ytdlp] Analysis started')
   let stdout: string
   let warnings = ''
+  let authSource: AuthSource | undefined
   try {
-    stdout = await extractAnalysis(ytdlpPath, args, signal, undefined, undefined, stderr => {
-      warnings = stderr
-    })
+    stdout = await extractAnalysis(
+      ytdlpPath,
+      [...baseArgs, url],
+      signal,
+      undefined,
+      undefined,
+      stderr => {
+        warnings = stderr
+      },
+    )
   } catch (error) {
     youtubeDiagnostic('analysis-failure', {
       mode: 'public',
@@ -298,16 +315,63 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
       elapsedMs: Date.now() - startMs,
       categories: diagnosticCategories(getErrorText(error)),
     })
+    if (signal.aborted) throw error
     if (isYouTubeUrl(url) && youtubeErrorCode(error) && !isYouTubeAuthRequiredError(error))
       throw new Error(youtubeErrorCode(error)!)
-    if (isYouTubeUrl(url) && isYouTubeAuthRequiredError(error)) throw new YouTubeAuthRequiredError()
-    if (!signal.aborted && isPinterestUrl(url)) {
-      const pinError = classifyPinterestError(error)
-      if (pinError) throw new Error(pinError)
+
+    const needsAuth = isYouTubeUrl(url)
+      ? isYouTubeAuthRequiredError(error)
+      : isAuthRequiredError(error)
+
+    if (needsAuth) {
+      let resolvedStdout: string | null = null
+
+      try {
+        const vaultAttempt = await withVaultCookieFile(url, signal, cookieArgs => {
+          log.info('[ytdlp] Retrying restricted URL analysis with encrypted Cookie Vault')
+          return extractAnalysis(
+            ytdlpPath,
+            [...baseArgs, ...cookieArgs, url],
+            signal,
+            undefined,
+            undefined,
+            stderr => {
+              warnings = stderr
+            },
+          )
+        })
+        if (vaultAttempt.matched) {
+          resolvedStdout = vaultAttempt.value
+          authSource = 'vault'
+        }
+      } catch (vaultError) {
+        if (signal.aborted) throw vaultError
+        const vaultAuthErr = isYouTubeUrl(url)
+          ? isYouTubeAuthRequiredError(vaultError)
+          : isAuthRequiredError(vaultError)
+        if (!vaultAuthErr) {
+          if (isYouTubeUrl(url) && youtubeErrorCode(vaultError))
+            throw new Error(youtubeErrorCode(vaultError)!)
+          throw vaultError
+        }
+        log.warn('[ytdlp] Encrypted Cookie Vault session was rejected for URL')
+      }
+
+      if (resolvedStdout === null) {
+        if (isYouTubeUrl(url)) throw new YouTubeAuthRequiredError()
+        throw new Error(PLATFORM_AUTH_REQUIRED_CODE)
+      }
+
+      stdout = resolvedStdout
+    } else {
+      if (isPinterestUrl(url)) {
+        const pinError = classifyPinterestError(error)
+        if (pinError) throw new Error(pinError)
+      }
+      if (/Unsupported URL|no suitable extractor/i.test(getErrorText(error)))
+        return { kind: 'unknown' }
+      throw error
     }
-    if (!signal.aborted && /Unsupported URL|no suitable extractor/i.test(getErrorText(error)))
-      return { kind: 'unknown' }
-    throw error
   } finally {
     log.info(`[ytdlp] Analysis extraction finished in ${Date.now() - startMs}ms`)
   }
@@ -344,6 +408,7 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
     const result: AnalyzeResult = {
       kind: 'playlist',
       title: info.title || 'Playlist',
+      ...(authSource ? { authSource } : {}),
       items,
     }
     return result
@@ -412,6 +477,7 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
     likes: info.like_count,
     dislikes: info.dislike_count,
     duration: info.duration,
+    ...(authSource ? { authSource } : {}),
     ...(isLive ? { isLive: true } : {}),
     ...(wasLive ? { wasLive: true } : {}),
     // Flag restricted/limited quality when yt-dlp warnings show skipped formats or YouTube capped output at 360p.
@@ -435,27 +501,45 @@ export async function getTrimPreviewStreams(
   await prepareYtdlp()
   const binary = getBinaryPath('yt-dlp')
   if (!existsSync(binary)) throw new Error('yt-dlp binary not found in the bin directory')
+  const baseArgs = [
+    '--ignore-config',
+    '-f',
+    TRIM_PREVIEW_FORMAT,
+    '--dump-single-json',
+    '--no-playlist',
+    '--geo-bypass',
+    ...ytdlpCacheArgs(),
+    '--force-ipv4',
+    '--socket-timeout',
+    '15',
+    ...getJsRuntimeArgs(),
+  ]
   try {
-    return await extractPreviewStreams(
-      binary,
-      [
-        '--ignore-config',
-        '-f',
-        TRIM_PREVIEW_FORMAT,
-        '--dump-single-json',
-        '--no-playlist',
-        '--geo-bypass',
-        ...ytdlpCacheArgs(),
-        '--force-ipv4',
-        '--socket-timeout',
-        '15',
-        ...getJsRuntimeArgs(),
-        url,
-      ],
-      options,
-    )
+    return await extractPreviewStreams(binary, [...baseArgs, url], options)
   } catch (error) {
     if (error instanceof Error && error.message === 'Preview extraction cancelled') return null
+    if (options.isClosed?.()) return null
+    const needsAuth = isYouTubeUrl(url)
+      ? isYouTubeAuthRequiredError(error)
+      : isAuthRequiredError(error)
+    if (needsAuth) {
+      try {
+        const vaultResult = await withVaultCookieFile(url, undefined, cookieArgs =>
+          extractPreviewStreams(binary, [...baseArgs, ...cookieArgs, url], options),
+        )
+        if (vaultResult.matched) return vaultResult.value
+      } catch (vaultError) {
+        if (vaultError instanceof Error && vaultError.message === 'Preview extraction cancelled')
+          return null
+        if (options.isClosed?.()) return null
+        const vaultAuth = isYouTubeUrl(url)
+          ? isYouTubeAuthRequiredError(vaultError)
+          : isAuthRequiredError(vaultError)
+        if (!vaultAuth) throw vaultError
+      }
+      if (isYouTubeUrl(url)) throw new YouTubeAuthRequiredError()
+      throw new Error(PLATFORM_AUTH_REQUIRED_CODE)
+    }
     log.error('[ytdlp] Trim preview extraction failed:', error)
     if (isYouTubeUrl(url) && youtubeErrorCode(error) && !isYouTubeAuthRequiredError(error))
       throw new Error(youtubeErrorCode(error)!)
@@ -471,26 +555,41 @@ export async function getDirectStreamUrl(
   await prepareYtdlp()
   const binary = getBinaryPath('yt-dlp')
   if (!existsSync(binary)) throw new Error('yt-dlp binary not found in the bin directory')
+  const baseArgs = [
+    '--ignore-config',
+    '-f',
+    PREVIEW_FORMAT,
+    '--dump-single-json',
+    '--no-playlist',
+    '--geo-bypass',
+    ...ytdlpCacheArgs(),
+    '--force-ipv4',
+    '--socket-timeout',
+    '10',
+    ...getJsRuntimeArgs(),
+  ]
   try {
-    return await extractPreview(
-      binary,
-      [
-        '--ignore-config',
-        '-f',
-        PREVIEW_FORMAT,
-        '--dump-single-json',
-        '--no-playlist',
-        '--geo-bypass',
-        ...ytdlpCacheArgs(),
-        '--force-ipv4',
-        '--socket-timeout',
-        '10',
-        ...getJsRuntimeArgs(),
-        url,
-      ],
-      options,
-    )
+    return await extractPreview(binary, [...baseArgs, url], options)
   } catch (error) {
+    const needsAuth = isYouTubeUrl(url)
+      ? isYouTubeAuthRequiredError(error)
+      : isAuthRequiredError(error)
+    if (needsAuth && !options.isClosed?.()) {
+      try {
+        const vaultResult = await withVaultCookieFile(url, undefined, cookieArgs =>
+          extractPreview(binary, [...baseArgs, ...cookieArgs, url], options),
+        )
+        if (vaultResult.matched) return vaultResult.value
+      } catch (vaultError) {
+        if (options.isClosed?.()) throw vaultError
+        const vaultAuth = isYouTubeUrl(url)
+          ? isYouTubeAuthRequiredError(vaultError)
+          : isAuthRequiredError(vaultError)
+        if (!vaultAuth) throw vaultError
+      }
+      if (isYouTubeUrl(url)) throw new YouTubeAuthRequiredError()
+      throw new Error(PLATFORM_AUTH_REQUIRED_CODE)
+    }
     log.error('[ytdlp] Preview extraction failed:', error)
     if (isYouTubeUrl(url) && youtubeErrorCode(error) && !isYouTubeAuthRequiredError(error))
       throw new Error(youtubeErrorCode(error)!)

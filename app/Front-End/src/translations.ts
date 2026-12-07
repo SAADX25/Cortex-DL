@@ -5,8 +5,6 @@ import type { Language, Translations } from './locales/types'
 
 export type { Language, Translations }
 
-export const defaultLanguage: Language = 'en'
-
 export const translations: Record<Language, Translations> = {
   ar,
   en,

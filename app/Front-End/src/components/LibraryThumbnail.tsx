@@ -14,10 +14,13 @@ export default memo(function LibraryThumbnail({
   const { id, filePath, availability, size, artwork, artworkEmbedded } = item
   const refreshVersion = useMediaLibraryStore(state => state.refreshVersion)
   const root = useRef<HTMLDivElement>(null)
+  const loadedKey = useRef<string | null>(null)
   const [image, setImage] = useState<{ path: string; url: string; embedded: boolean } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   useEffect(() => {
     if (!active || availability !== 'available' || !root.current) return
+    const requestKey = `${id}|${filePath}|${size}|${artwork ?? ''}|${artworkEmbedded ? 1 : 0}|${refreshVersion}`
+    if (loadedKey.current === requestKey) return
     let disposed = false,
       visible = false,
       inFlight = false,
@@ -29,6 +32,7 @@ export default memo(function LibraryThumbnail({
         const info = await window.cortexDl.getMediaLibraryArtworkInfo(id)
         if (!disposed) {
           completed = true
+          loadedKey.current = requestKey
           setImage(
             info.thumbnail
               ? { path: filePath, url: info.thumbnail, embedded: info.embedded }

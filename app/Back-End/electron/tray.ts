@@ -3,10 +3,6 @@ import { app, Tray, Menu, nativeImage, BrowserWindow } from 'electron'
 
 let tray: Tray | null = null
 
-export function getTray(): Tray | null {
-  return tray
-}
-
 export function destroyTray(): void {
   tray?.destroy()
   tray = null

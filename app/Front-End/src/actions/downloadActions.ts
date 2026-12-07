@@ -178,6 +178,8 @@ async function fetchMetadataForBatchItem(id: string, urlToAnalyze: string): Prom
     const newTitle = res && 'title' in res ? res.title : undefined
     const newThumb =
       res && 'thumbnail' in res ? (res as { thumbnail?: string }).thumbnail : undefined
+    const newAuthSource =
+      res && 'authSource' in res ? (res as { authSource?: AuthSource }).authSource : undefined
     ui.setBatchItems(prev =>
       prev.map(b =>
         b.id === id
@@ -185,6 +187,7 @@ async function fetchMetadataForBatchItem(id: string, urlToAnalyze: string): Prom
               ...b,
               title: newTitle ?? b.title ?? undefined,
               thumbnail: newThumb ?? b.thumbnail ?? undefined,
+              authSource: newAuthSource ?? b.authSource,
               loading: false,
             }
           : b,
@@ -225,6 +228,7 @@ export function onAddToList(): void {
       loading: false,
       format: targetFormat,
       quality: selectedYtdlpFormatId || selectedQuality || null,
+      authSource: analyzeResult.authSource,
     }))
 
     ui.setBatchItems(prev => [...prev, ...itemsToAdd])
@@ -254,6 +258,7 @@ export function onAddToList(): void {
   const knownTitle =
     analyzeResult?.kind === 'ytdlp' && !analyzeResult.preview ? analyzeResult.title : undefined
   const knownThumb = analyzeResult?.kind === 'ytdlp' ? analyzeResult.thumbnail : undefined
+  const knownAuthSource = analyzeResult?.kind === 'ytdlp' ? analyzeResult.authSource : undefined
   const item: BatchItem = {
     id,
     url: trimmed,
@@ -262,6 +267,7 @@ export function onAddToList(): void {
     loading: !knownTitle,
     format: targetFormat,
     quality: selectedYtdlpFormatId || selectedQuality || null,
+    authSource: knownAuthSource,
   }
 
   ui.setBatchItems(prev => [...prev, item])
@@ -272,7 +278,6 @@ export function onAddToList(): void {
 export async function onStartBatchDownload(): Promise<void> {
   const ui = useUIStore.getState()
   const form = useFormStore.getState()
-  const settings = useSettingsStore.getState()
 
   let resolvedDirectory = ui.directory
   if (!resolvedDirectory) {
@@ -300,10 +305,9 @@ export async function onStartBatchDownload(): Promise<void> {
         engine,
         targetFormat: item.format,
         ytdlpFormatId: item.quality ? String(item.quality).replace('raw:', '') : undefined,
+        authSource: item.authSource,
         title: item.title || undefined,
         thumbnail: item.thumbnail || undefined,
-        username: settings.username || undefined,
-        password: settings.password || undefined,
         speedLimit: form.speedLimit !== 'auto' ? form.speedLimit : undefined,
         startTime: form.startTime.trim() || undefined,
         endTime: form.endTime.trim() || undefined,
@@ -328,7 +332,6 @@ export async function onStartBatchDownload(): Promise<void> {
 export async function onDownloadNow(): Promise<void> {
   const ui = useUIStore.getState()
   const form = useFormStore.getState()
-  const settings = useSettingsStore.getState()
   const { analyzeResult } = ui
   if (!analyzeResult) return
 
@@ -360,10 +363,9 @@ export async function onDownloadNow(): Promise<void> {
         engine: 'ytdlp' as const,
         targetFormat: form.targetFormat,
         ytdlpFormatId: form.selectedYtdlpFormatId || form.selectedQuality || undefined,
+        authSource: analyzeResult.authSource,
         title: pItem.title || undefined,
         thumbnail: pItem.thumbnail || undefined,
-        username: settings.username || undefined,
-        password: settings.password || undefined,
         speedLimit: form.speedLimit !== 'auto' ? form.speedLimit : undefined,
         startTime: form.startTime.trim() || undefined,
         endTime: form.endTime.trim() || undefined,
@@ -396,14 +398,13 @@ export async function onDownloadNow(): Promise<void> {
         engine,
         targetFormat: form.targetFormat,
         ytdlpFormatId: form.selectedYtdlpFormatId || form.selectedQuality || undefined,
+        authSource: analyzeResult.kind === 'ytdlp' ? analyzeResult.authSource : undefined,
         title:
           analyzeResult.kind === 'ytdlp' && !analyzeResult.preview
             ? analyzeResult.title
             : undefined,
         thumbnail: analyzeResult.kind === 'ytdlp' ? analyzeResult.thumbnail : undefined,
         isLive: analyzeResult.kind === 'ytdlp' ? Boolean(analyzeResult.isLive) : undefined,
-        username: settings.username || undefined,
-        password: settings.password || undefined,
         speedLimit: form.speedLimit !== 'auto' ? form.speedLimit : undefined,
         startTime: form.startTime.trim() || undefined,
         endTime: form.endTime.trim() || undefined,

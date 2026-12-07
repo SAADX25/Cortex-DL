@@ -114,15 +114,12 @@ const Sidebar: React.FC = () => {
               <span className="nav-text">{item.label}</span>
 
               {item.badge != null && (
-                <motion.span
-                  initial={{ scale: 0.8, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  key={`${item.badge}-${item.isActiveBadge}`}
+                <span
                   className={`nav-badge-pill ${item.isActiveBadge ? 'active-pulse' : ''}`}
                   aria-hidden="true"
                 >
                   {item.badge}
-                </motion.span>
+                </span>
               )}
             </button>
           )
@@ -218,4 +215,4 @@ const Sidebar: React.FC = () => {
   )
 }
 
-export default Sidebar
+export default React.memo(Sidebar)

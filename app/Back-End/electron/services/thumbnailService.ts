@@ -8,7 +8,7 @@ import { createWriteStream } from 'node:fs'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { engineExecutionFailed } from '../engines/engineManager'
-import { killProcessTree } from '../utils'
+import { killProcessTree, lowerProcessPriority } from '../utils'
 
 const MAX_IMAGE = 1024 * 1024
 
@@ -264,6 +264,7 @@ export class LibraryThumbnails {
         ],
         { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
       )
+      lowerProcessPriority(child)
       this.children.add(child)
       const chunks: Buffer[] = []
       let size = 0

@@ -1,7 +1,6 @@
 // Parses yt-dlp and FFmpeg stdout/stderr into structured download progress and phase transitions.
 import { type DownloadTask } from './types'
 import { parseTimeToSeconds } from './utils'
-import log from 'electron-log'
 
 export interface FfmpegState {
   totalDuration: number | null
@@ -9,21 +8,6 @@ export interface FfmpegState {
   lastBytes?: number
   lastBytesAtMs?: number
   stderr: string
-}
-
-const RAW_PROGRESS_LOG_ENABLED = /^(1|true|yes)$/i.test(process.env.CORTEX_DL_DEBUG_PROGRESS ?? '')
-
-export function logRawProgressChunk(taskId: string, source: string, chunk: string): void {
-  if (!RAW_PROGRESS_LOG_ENABLED) return
-
-  const lines = chunk
-    .split(/\r\n|[\r\n]/)
-    .map(line => line.trim())
-    .filter(Boolean)
-
-  for (const line of lines) {
-    log.info(`[progress:raw][${taskId}][${source}] ${line}`)
-  }
 }
 
 export function parseDownloadProgress(line: string, task: DownloadTask): boolean {

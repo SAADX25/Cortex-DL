@@ -39,6 +39,7 @@ import { installFloatingPlayerWindow } from './floatingPlayer'
 import { mainWindowChrome } from './windowChrome'
 import { installMediaSessionHeaders } from './mediaCors'
 import { createMediaStreamingServer } from './mediaServer'
+import { cleanupOrphanedVaultTempDirs } from './services/cookieVaultService'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -364,7 +365,7 @@ if (!gotTheLock) {
         uiReady,
         async () => {
           const started = performance.now()
-          await downloads?.cleanupSettledFragments()
+          await Promise.all([downloads?.cleanupSettledFragments(), cleanupOrphanedVaultTempDirs()])
           startupDuration('fragmentCleanupMs', started)
         },
         error => log.error('[Fragment cleanup]', error),

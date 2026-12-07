@@ -7,7 +7,7 @@ import DownloadList from './components/DownloadList'
 import Sidebar from './components/Sidebar'
 import AddDownloadTab from './components/AddDownloadTab'
 import { formatMessage, translations } from './translations'
-import { useUIStore, type ActiveTab } from './stores/useUIStore'
+import { useUIStore } from './stores/useUIStore'
 import { useSettingsStore } from './stores/useSettingsStore'
 import { useCommentsStore, initCommentsStore } from './stores/useCommentsStore'
 import { useSettingsInit } from './hooks/useSettingsInit'
@@ -50,18 +50,11 @@ function App() {
   const lang = useSettingsStore(s => s.lang)
   const t = translations[lang]
   const refreshHealth = useSettingsStore(s => s.refreshHealth)
+  const setEngineVersion = useSettingsStore(s => s.setEngineVersion)
   const updateModalOpen = useSettingsStore(s => s.updateModalOpen)
 
   const activeTab = useUIStore(s => s.activeTab)
-  const [visitedTabs, setVisitedTabs] = useState<Set<ActiveTab>>(() => new Set<ActiveTab>(['add']))
-  useEffect(() => {
-    setVisitedTabs(prev => {
-      if (prev.has(activeTab)) return prev
-      const next = new Set(prev)
-      next.add(activeTab)
-      return next
-    })
-  }, [activeTab])
+  const visitedTabs = useUIStore(s => s.visitedTabs)
   const toastMsg = useUIStore(s => s.toastMsg)
   const modalConfig = useUIStore(s => s.modalConfig)
   const closeModal = useUIStore(s => s.closeModal)
@@ -89,13 +82,26 @@ function App() {
     if (window.cortexDl && window.cortexDl.onSetupProgress) {
       let disposed = false
       let receivedProgress = false
+      const syncSetupMetadata = (status: string) => {
+        if (status === 'ready') {
+          void window.cortexDl
+            .getEngineVersion()
+            .then(setEngineVersion)
+            .catch(() => {})
+        }
+        // Only run the full health probe (DB quick_check, disk probe, network check) once Settings has been opened.
+        if (
+          ['ready', 'degraded', 'repair-required'].includes(status) &&
+          useUIStore.getState().visitedTabs.has('settings')
+        ) {
+          void refreshHealth()
+        }
+      }
+
       const unsubscribe = window.cortexDl.onSetupProgress(state => {
         receivedProgress = true
         setSetupState(state)
-
-        if (state.status === 'ready') {
-          void refreshHealth()
-        }
+        syncSetupMetadata(state.status)
       })
 
       void window.cortexDl
@@ -103,9 +109,7 @@ function App() {
         .then(state => {
           if (!disposed && !receivedProgress) {
             setSetupState(state)
-            if (['ready', 'cached-ready', 'degraded', 'repair-required'].includes(state.status)) {
-              void refreshHealth()
-            }
+            syncSetupMetadata(state.status)
           }
         })
         .catch(error => console.error('[Setup] State request failed:', error))
@@ -114,7 +118,7 @@ function App() {
         unsubscribe()
       }
     }
-  }, [refreshHealth])
+  }, [refreshHealth, setEngineVersion])
 
   return (
     <div
@@ -156,7 +160,7 @@ function App() {
         </div>
 
         <div style={tabPaneStyle(activeTab === 'downloads')}>
-          <DownloadList />
+          {visitedTabs.has('downloads') && <DownloadList />}
         </div>
 
         <div style={tabPaneStyle(activeTab === 'library')}>

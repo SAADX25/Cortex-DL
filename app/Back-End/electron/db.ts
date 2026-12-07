@@ -35,8 +35,8 @@ db.exec(`
   );
 `)
 
-// Purge legacy cookie-file setting removed from the app.
-db.prepare('DELETE FROM settings WHERE key = ?').run('cookieFilePath')
+// Purge removed legacy settings from older versions.
+db.prepare('DELETE FROM settings WHERE key IN (?, ?)').run('cookieFilePath', 'browserSessionMode')
 
 export const taskDb = {
   upsertTask: db.prepare(`

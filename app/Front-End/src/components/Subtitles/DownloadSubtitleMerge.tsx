@@ -48,26 +48,38 @@ export default function DownloadSubtitleMerge({
     [error, setError] = useState('')
   const trigger = useRef<HTMLButtonElement>(null),
     dialog = useRef<HTMLDivElement>(null),
-    active = useRef(false)
+    active = useRef(false),
+    loadedKey = useRef<string | null>(null)
+  const activeTab = useUIStore(s => s.activeTab)
   const heading = useId()
   useEffect(() => {
+    return () => {
+      if (active.current) void window.cortexDl.cancelDownloadSubtitleMerge(id).catch(() => {})
+    }
+  }, [id])
+  useEffect(() => {
+    const inHiddenDownloadsTab = () =>
+      Boolean(document.querySelector('.downloads-page')) &&
+      useUIStore.getState().activeTab !== 'downloads'
+    if (inHiddenDownloadsTab()) return
+    const key = `${id}:${filePath}`
     let stopped = false,
       generation = 0
     const refresh = async () => {
       const request = ++generation
       try {
         const result = await window.cortexDl.listDownloadSubtitleFiles(id)
-        if (!stopped && request === generation) setFiles(result)
+        if (!stopped && request === generation) {
+          loadedKey.current = key
+          setFiles(result)
+        }
       } catch {
         if (!stopped && request === generation) setFiles([])
       }
     }
-    void refresh()
+    if (loadedKey.current !== key) void refresh()
     const onFocus = () => {
-      const inHiddenDownloadsTab =
-        Boolean(document.querySelector('.downloads-page')) &&
-        useUIStore.getState().activeTab !== 'downloads'
-      if (!inHiddenDownloadsTab) void refresh()
+      if (!inHiddenDownloadsTab()) void refresh()
     }
     window.addEventListener('focus', onFocus)
     window.addEventListener('cortex:subtitle-files-changed', refresh)
@@ -75,9 +87,8 @@ export default function DownloadSubtitleMerge({
       stopped = true
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('cortex:subtitle-files-changed', refresh)
-      if (active.current) void window.cortexDl.cancelDownloadSubtitleMerge(id).catch(() => {})
     }
-  }, [id, filePath])
+  }, [id, filePath, activeTab])
   const close = () => {
     if (!busy) {
       setOpen(false)

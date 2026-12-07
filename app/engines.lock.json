@@ -5,16 +5,16 @@
   "packages": [
     {
       "name": "yt-dlp",
-      "version": "2026.11.23",
-      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe",
-      "sha256": "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c",
+      "version": "2026.12.06",
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp.exe",
+      "sha256": "ac8abef21e2c2a6a341cff7969b05497aad40390b22beb5ab1bd1cdcf8792df5",
       "license": "Unlicense and bundled dependency licenses",
       "engines": [
         {
           "name": "yt-dlp",
           "filename": "yt-dlp.exe",
           "minimum": "2026.06.09",
-          "version": "2026.11.23",
+          "version": "2026.12.06",
           "architecture": "x64"
         }
       ]
@@ -67,12 +67,12 @@
     },
     {
       "filename": "YTDLP-LICENSE.txt",
-      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.11.23/LICENSE",
+      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/LICENSE",
       "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
     },
     {
       "filename": "YTDLP-LICENSES.txt",
-      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.11.23/THIRD_PARTY_LICENSES.txt",
+      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/THIRD_PARTY_LICENSES.txt",
       "sha256": "510233b06ab5222b087d3384ac82ee3f369fde9991fb71e08175d88b72383584"
     }
   ]

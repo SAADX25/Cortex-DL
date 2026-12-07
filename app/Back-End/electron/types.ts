@@ -1,5 +1,11 @@
 // Main-process download runtime types and re-exports from Shared/types.
 import { type ChildProcessWithoutNullStreams } from 'node:child_process'
+import type {
+  AuthSource,
+  CookieImportResult,
+  CookieVaultPlatformId,
+  CookieVaultSummary,
+} from '../../Shared/cookieVault'
 import {
   type DownloadTask,
   type DownloadStatus,
@@ -28,6 +34,10 @@ export type {
   AnalyzeResult,
   JsRuntimeStatus,
   AppHealthCheck,
+  AuthSource,
+  CookieImportResult,
+  CookieVaultPlatformId,
+  CookieVaultSummary,
 }
 
 export {
@@ -46,6 +56,7 @@ export type StartInput = {
   engine?: 'auto' | DownloadEngine
   targetFormat?: TargetFormat
   ytdlpFormatId?: string
+  authSource?: AuthSource
   title?: string
   thumbnail?: string
   username?: string

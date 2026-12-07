@@ -17,11 +17,6 @@ export const AUDIO_FORMATS: FormatOption[] = SHARED_AUDIO_FORMATS.map(value => (
   label: value.toUpperCase(),
 }))
 
-export const FORMAT_GROUPS = [
-  { label: 'VIDEO', options: VIDEO_FORMATS },
-  { label: 'AUDIO', options: AUDIO_FORMATS },
-]
-
-export const ALL_FORMAT_VALUES = [...VIDEO_FORMATS, ...AUDIO_FORMATS].map(f => f.value)
+const ALL_FORMAT_VALUES = [...VIDEO_FORMATS, ...AUDIO_FORMATS].map(f => f.value)
 
 export type TargetFormatValue = (typeof ALL_FORMAT_VALUES)[number]

@@ -15,7 +15,7 @@ import {
 } from '../types'
 import { AUDIO_SPECS, isAudioFormat, findTaskMediaFile, trimBounds } from '../services/mediaService'
 import { getBinaryPath } from '../paths'
-import { nowMs, killProcessTree } from '../utils'
+import { nowMs, killProcessTree, lowerProcessPriority } from '../utils'
 import {
   parseDownloadProgress,
   parseFfmpegProgress,
@@ -30,7 +30,14 @@ import {
   diagnosticCategories,
   youtubeDiagnostic,
 } from './ytdlpService'
-import { isYouTubeUrl, youtubeErrorCode } from '../../../Shared/platforms/youtube'
+import {
+  isYouTubeAuthRequiredError,
+  isYouTubeUrl,
+  YOUTUBE_AUTH_REQUIRED_CODE,
+  youtubeErrorCode,
+} from '../../../Shared/platforms/youtube'
+import { isAuthRequiredError, PLATFORM_AUTH_REQUIRED_CODE } from '../../../Shared/cookieVault'
+import { withVaultCookieFile } from '../services/cookieVaultService'
 import {
   classifyPlatformDownloadFailure,
   createPlatformDownloadDelegate,
@@ -113,25 +120,103 @@ export class YoutubeEngine implements IEngine {
       }
     }
     const publicFirst = isYouTubeUrl(task.url)
+    const initialUseVault = task.authSource === 'vault'
     const trimming = Boolean(task.startTime || task.endTime)
     const sectionBounds = trimming ? trimBounds(task) : null
     if (trimming) {
       task.phase = 'trimming'
       context.sendUpdate(task)
     }
-    if ((!task.title || !task.thumbnail) && !task.isLive)
-      await this.prefetchMetadata(task, context, runtime).catch(e =>
-        log.warn('[YoutubeEngine] Metadata:', e),
+
+    const runWithAuth = async (
+      preferHls: boolean,
+      extraCookieArgs: string[] = [],
+    ): Promise<YtdlpRunResult> => {
+      const built = this.buildYtdlpArgs(
+        task,
+        profile,
+        { ffmpegDir: path.dirname(getBinaryPath('ffmpeg')) },
+        runtime,
+        preferHls,
+        extraCookieArgs,
       )
+      return this.runYtdlpAttempt(task, context, runtime, built, profile, sectionBounds)
+    }
+
+    let usedVault = false
+    let result: YtdlpRunResult
+    if (initialUseVault) {
+      const vaultRun = await withVaultCookieFile(
+        task.url,
+        runtime.abortController.signal,
+        async cookieArgs => {
+          if ((!task.title || !task.thumbnail) && !task.isLive)
+            await this.prefetchMetadata(task, context, runtime, cookieArgs).catch(e =>
+              log.warn('[YoutubeEngine] Metadata:', e),
+            )
+          runtime.abortController?.signal.throwIfAborted()
+          return runWithAuth(false, cookieArgs)
+        },
+      )
+      if (vaultRun.matched) {
+        usedVault = true
+        result = vaultRun.value
+      } else {
+        if ((!task.title || !task.thumbnail) && !task.isLive)
+          await this.prefetchMetadata(task, context, runtime).catch(e =>
+            log.warn('[YoutubeEngine] Metadata:', e),
+          )
+        runtime.abortController.signal.throwIfAborted()
+        result = await runWithAuth(false)
+      }
+    } else {
+      if ((!task.title || !task.thumbnail) && !task.isLive)
+        await this.prefetchMetadata(task, context, runtime).catch(e =>
+          log.warn('[YoutubeEngine] Metadata:', e),
+        )
+      runtime.abortController.signal.throwIfAborted()
+      result = await runWithAuth(false)
+    }
     runtime.abortController.signal.throwIfAborted()
-    const args = this.buildYtdlpArgs(
-      task,
-      profile,
-      { ffmpegDir: path.dirname(getBinaryPath('ffmpeg')) },
-      runtime,
-    )
-    let result = await this.runYtdlpAttempt(task, context, runtime, args, profile, sectionBounds)
-    runtime.abortController.signal.throwIfAborted()
+
+    // Retry with encrypted Cookie Vault only on auth/private/age-restriction errors.
+    if (result.exitCode !== 0) {
+      const needsAuth = publicFirst
+        ? isYouTubeAuthRequiredError(result.stderr)
+        : isAuthRequiredError(result.stderr)
+      if (needsAuth) {
+        if (!usedVault) {
+          const vaultFallback = await withVaultCookieFile(
+            task.url,
+            runtime.abortController.signal,
+            async cookieArgs => {
+              log.info(`[YoutubeEngine] Retrying restricted download ${task.id} with Cookie Vault`)
+              return runWithAuth(false, cookieArgs)
+            },
+          )
+          runtime.abortController.signal.throwIfAborted()
+          if (vaultFallback.matched) {
+            usedVault = true
+            result = vaultFallback.value
+            if (result.exitCode === 0) {
+              task.authSource = 'vault'
+            }
+          }
+        }
+
+        if (result.exitCode !== 0) {
+          const stillNeedsAuth = publicFirst
+            ? isYouTubeAuthRequiredError(result.stderr)
+            : isAuthRequiredError(result.stderr)
+          if (stillNeedsAuth) {
+            return {
+              kind: 'fatal-error',
+              message: publicFirst ? YOUTUBE_AUTH_REQUIRED_CODE : PLATFORM_AUTH_REQUIRED_CODE,
+            }
+          }
+        }
+      }
+    }
 
     // YouTube occasionally 403s HTTPS/DASH fragments on public sessions; retry with m3u8/HLS before failing.
     if (
@@ -140,14 +225,16 @@ export class YoutubeEngine implements IEngine {
       /HTTP Error 403/i.test(result.stderr) &&
       !youtubeErrorCode(result.stderr)
     ) {
-      const hlsArgs = this.buildYtdlpArgs(
-        task,
-        profile,
-        { ffmpegDir: path.dirname(getBinaryPath('ffmpeg')) },
-        runtime,
-        true,
-      )
-      result = await this.runYtdlpAttempt(task, context, runtime, hlsArgs, profile, sectionBounds)
+      if (usedVault) {
+        const hlsVault = await withVaultCookieFile(
+          task.url,
+          runtime.abortController.signal,
+          cookieArgs => runWithAuth(true, cookieArgs),
+        )
+        result = hlsVault.matched ? hlsVault.value : await runWithAuth(true)
+      } else {
+        result = await runWithAuth(true)
+      }
     }
     runtime.abortController.signal.throwIfAborted()
     if (result.exitCode === 0) {
@@ -197,6 +284,7 @@ export class YoutubeEngine implements IEngine {
     task: DownloadTask,
     context: EngineContext,
     runtime: TaskRuntime,
+    extraCookieArgs: string[] = [],
   ): Promise<void> {
     const ytDlpPath = getBinaryPath('yt-dlp')
 
@@ -206,6 +294,8 @@ export class YoutubeEngine implements IEngine {
       this.selectProfile(task),
       { ffmpegDir: path.dirname(getBinaryPath('ffmpeg')) },
       runtime,
+      false,
+      extraCookieArgs,
     )
     const selectorArgs: string[] = []
     for (const flag of ['-f', '-S']) {
@@ -221,7 +311,7 @@ export class YoutubeEngine implements IEngine {
       '--no-mtime',
       '--geo-bypass',
 
-      ...this.buildAuthArgs(task, runtime),
+      ...this.buildAuthArgs(task, runtime, extraCookieArgs),
       ...getJsRuntimeArgs(),
       task.url,
     ]
@@ -231,6 +321,7 @@ export class YoutubeEngine implements IEngine {
       detached: process.platform !== 'win32',
       env: { ...process.env, PYTHONUNBUFFERED: '1', ELECTRON_RUN_AS_NODE: '1' },
     })
+    lowerProcessPriority(proc)
 
     this.childProcess = proc
     runtime.child = proc
@@ -328,6 +419,7 @@ export class YoutubeEngine implements IEngine {
       detached: process.platform !== 'win32',
       env: { ...process.env, PYTHONUNBUFFERED: '1', ELECTRON_RUN_AS_NODE: '1' },
     })
+    lowerProcessPriority(proc)
 
     this.childProcess = proc
     runtime.child = proc
@@ -475,12 +567,20 @@ export class YoutubeEngine implements IEngine {
     return { exitCode, detectedFinalPath, stderr: ffmpegState.stderr }
   }
 
-  private buildAuthArgs(task: DownloadTask, _runtime: TaskRuntime): string[] {
+  private buildAuthArgs(
+    task: DownloadTask,
+    _runtime: TaskRuntime,
+    extraCookieArgs: string[] = [],
+  ): string[] {
     const args: string[] = []
 
     if (!isYouTubeUrl(task.url)) {
       if (task.username) args.push('--username', task.username)
       if (task.password) args.push('--password', task.password)
+    }
+
+    if (extraCookieArgs.length > 0) {
+      args.push(...extraCookieArgs)
     }
 
     if (task.speedLimit && task.speedLimit !== 'auto') args.push('--limit-rate', task.speedLimit)
@@ -502,6 +602,7 @@ export class YoutubeEngine implements IEngine {
     opts: { ffmpegDir: string },
     runtime: TaskRuntime,
     preferHls = false,
+    extraCookieArgs: string[] = [],
   ): string[] {
     const trimming = Boolean(task.startTime || task.endTime)
     const sectionBounds = trimming ? trimBounds(task) : null
@@ -550,7 +651,7 @@ export class YoutubeEngine implements IEngine {
       '--concurrent-fragments',
       '6',
       ...(policy.useHttpChunkSize ? ['--http-chunk-size', '10.0M'] : []),
-      ...this.buildAuthArgs(task, runtime),
+      ...this.buildAuthArgs(task, runtime, extraCookieArgs),
       ...getJsRuntimeArgs(),
     ]
 

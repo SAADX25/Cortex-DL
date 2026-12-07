@@ -149,6 +149,48 @@ export interface Translations {
   pinterest_unavailable: string
   pinterest_invalid_url: string
   pinterest_network_error: string
+  platform_auth_required: string
+
+  cookies: {
+    sectionTitle: string
+    encryptionUnavailable: string
+    importBtn: string
+    addMoreBtn: string
+    importing: string
+    getExtensionBtn: string
+    clearAllBtn: string
+    clearConfirmTitle: string
+    clearConfirmDesc: string
+    activePlatforms: string
+    step1: string
+    step2: string
+    step3: string
+    mergeNote: string
+    removePlatformAria: string
+    pillLabel: string
+    pillActive: string
+    pillTooltip: string
+    modalTitle: string
+    closeModal: string
+    importedReanalyzeToast: string
+    importedToast: string
+    clearedToast: string
+    removedPlatformToast: string
+    platforms: Record<
+      | 'facebook'
+      | 'instagram'
+      | 'youtube'
+      | 'tiktok'
+      | 'x'
+      | 'threads'
+      | 'pinterest'
+      | 'reddit'
+      | 'kick'
+      | 'other',
+      string
+    >
+    errors: Record<string, string>
+  }
   health_title: string
   health_desc: string
   health_refresh: string

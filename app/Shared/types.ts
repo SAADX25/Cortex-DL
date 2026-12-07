@@ -1,4 +1,6 @@
 // Shared IPC channel names and domain types used by Electron main, preload, and renderer.
+import type { AuthSource } from './cookieVault'
+
 export type DownloadStatus =
   | 'queued'
   | 'downloading'
@@ -91,6 +93,7 @@ export type DownloadTask = {
   convertingPercent?: number
   downloadPercent?: number
   ytdlpFormatId?: string
+  authSource?: AuthSource
   fps?: number | string
   isLive?: boolean
   ytdlpExpectedBytes?: number
@@ -143,11 +146,13 @@ export type AnalyzeResult =
       isLive?: boolean
       wasLive?: boolean
       qualityStatus?: 'restricted' | 'limited' | 'available'
+      authSource?: AuthSource
       comments?: { author: string; text: string; likeCount: number }[]
     }
   | {
       kind: 'playlist'
       title: string
+      authSource?: AuthSource
       items: { id: string; title: string; url: string; thumbnail?: string }[]
     }
 

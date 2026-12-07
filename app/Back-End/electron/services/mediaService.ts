@@ -13,7 +13,7 @@ import { promises as fs } from 'node:fs'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
 import { getBinaryPath } from '../paths'
-import { killProcessTree } from '../utils'
+import { killProcessTree, lowerProcessPriority } from '../utils'
 import { flushLines } from '../progressParser'
 import { availableParallelism } from 'node:os'
 
@@ -463,6 +463,7 @@ async function runFfprobeJson(
 ): Promise<unknown> {
   signal?.throwIfAborted()
   const child = spawn(getBinaryPath('ffprobe'), args, { windowsHide: true, detached: false })
+  lowerProcessPriority(child)
   child.on('error', error => engineExecutionFailed('ffprobe', error))
   track?.(child)
   const onAbort = () => {
@@ -633,6 +634,7 @@ export async function runMediaProcess(
     ],
     { windowsHide: true, detached: process.platform !== 'win32' },
   )
+  lowerProcessPriority(proc)
   proc.on('error', error => engineExecutionFailed('ffmpeg', error))
   ctx.runtime.child = proc
   let teardown: Promise<void> | undefined

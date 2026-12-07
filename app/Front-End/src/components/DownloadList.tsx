@@ -1,8 +1,9 @@
 // Filterable, searchable downloads queue with bulk history/file cleanup modal
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { X, Trash2, DownloadCloud, Search, Plus, CheckCheck, AlertCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useDownloadSnapshot, useDownloadStore } from '../stores/downloadStore'
+import { useDownloadListSnapshot, useDownloadStore } from '../stores/downloadStore'
 import { useUIStore } from '../stores/useUIStore'
 import { useLang } from '../stores/useSettingsStore'
 import { useDebounce } from '../hooks/useDebounce'
@@ -21,7 +22,7 @@ const DownloadList: React.FC = () => {
   const globalError = useUIStore(s => s.globalError)
   const onError = useUIStore(s => s.setGlobalError)
   const t = translations[lang]
-  const snapshot = useDownloadSnapshot()
+  const snapshot = useDownloadListSnapshot()
   const taskIds = snapshot.ids
 
   const [searchInput, setSearchInput] = useState('')
@@ -224,122 +225,126 @@ const DownloadList: React.FC = () => {
         </div>
       ) : null}
 
-      <AnimatePresence>
-        {showClearModal && (
-          <motion.div
-            className="modal-overlay"
-            style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: 'rgba(0, 0, 0, 0.6)',
-              backdropFilter: 'blur(4px)',
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              zIndex: 1000,
-            }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={e => {
-              if (e.target === e.currentTarget) setShowClearModal(false)
-            }}
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={dl.clearModalTitle}
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                padding: '2rem',
-                borderRadius: '16px',
-                maxWidth: '450px',
-                width: '90%',
-                boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                textAlign: lang === 'ar' ? 'right' : 'left',
-              }}
-              initial={{ opacity: 0, scale: 0.92, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: 16 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <div
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {showClearModal && (
+              <motion.div
+                className="modal-overlay"
                 style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+                  backdropFilter: 'blur(6px)',
                   display: 'flex',
-                  justifyContent: 'space-between',
+                  justifyContent: 'center',
                   alignItems: 'center',
-                  marginBottom: '1rem',
-                  flexDirection: lang === 'ar' ? 'row-reverse' : 'row',
+                  zIndex: 950,
+                }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={e => {
+                  if (e.target === e.currentTarget) setShowClearModal(false)
                 }}
               >
-                <h2 style={{ margin: 0, color: '#f8fafc', fontSize: '1.4rem' }}>
-                  {dl.clearModalTitle}
-                </h2>
-                <button
-                  onClick={() => setShowClearModal(false)}
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={dl.clearModalTitle}
                   style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#94a3b8',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    borderRadius: '6px',
+                    backgroundColor: 'var(--bg-card)',
+                    padding: '2rem',
+                    borderRadius: '16px',
+                    maxWidth: '450px',
+                    width: '90%',
+                    boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    textAlign: lang === 'ar' ? 'right' : 'left',
                   }}
-                  aria-label="Close modal"
+                  initial={{ opacity: 0, scale: 0.92, y: 16 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92, y: 16 }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <X size={20} />
-                </button>
-              </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '1rem',
+                      flexDirection: lang === 'ar' ? 'row-reverse' : 'row',
+                    }}
+                  >
+                    <h2 style={{ margin: 0, color: '#f8fafc', fontSize: '1.4rem' }}>
+                      {dl.clearModalTitle}
+                    </h2>
+                    <button
+                      onClick={() => setShowClearModal(false)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#94a3b8',
+                        cursor: 'pointer',
+                        padding: '4px',
+                        borderRadius: '6px',
+                      }}
+                      aria-label="Close modal"
+                    >
+                      <X size={20} />
+                    </button>
+                  </div>
 
-              <p
-                style={{
-                  color: '#94a3b8',
-                  marginBottom: '2rem',
-                  lineHeight: 1.5,
-                  fontSize: '1rem',
-                }}
-              >
-                {dl.clearModalDesc}
-              </p>
+                  <p
+                    style={{
+                      color: '#94a3b8',
+                      marginBottom: '2rem',
+                      lineHeight: 1.5,
+                      fontSize: '1rem',
+                    }}
+                  >
+                    {dl.clearModalDesc}
+                  </p>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <button
-                  className="dl-modal-option-btn primary"
-                  onClick={() => handleClearAll(false)}
-                  style={{ flexDirection: lang === 'ar' ? 'row-reverse' : 'row' }}
-                >
-                  <div className="dl-modal-option-icon primary">
-                    <Trash2 size={20} />
-                  </div>
-                  <div>
-                    <h4>{dl.clearHistoryTitle}</h4>
-                    <p>{dl.clearHistoryDesc}</p>
-                  </div>
-                </button>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <button
+                      className="dl-modal-option-btn primary"
+                      onClick={() => handleClearAll(false)}
+                      style={{ flexDirection: lang === 'ar' ? 'row-reverse' : 'row' }}
+                    >
+                      <div className="dl-modal-option-icon primary">
+                        <Trash2 size={20} />
+                      </div>
+                      <div>
+                        <h4>{dl.clearHistoryTitle}</h4>
+                        <p>{dl.clearHistoryDesc}</p>
+                      </div>
+                    </button>
 
-                <button
-                  className="dl-modal-option-btn danger"
-                  onClick={() => handleClearAll(true)}
-                  style={{ flexDirection: lang === 'ar' ? 'row-reverse' : 'row' }}
-                >
-                  <div className="dl-modal-option-icon danger">
-                    <Trash2 size={20} />
+                    <button
+                      className="dl-modal-option-btn danger"
+                      onClick={() => handleClearAll(true)}
+                      style={{ flexDirection: lang === 'ar' ? 'row-reverse' : 'row' }}
+                    >
+                      <div className="dl-modal-option-icon danger">
+                        <Trash2 size={20} />
+                      </div>
+                      <div>
+                        <h4>{dl.deleteFilesTitle}</h4>
+                        <p>{dl.deleteFilesDesc}</p>
+                      </div>
+                    </button>
                   </div>
-                  <div>
-                    <h4>{dl.deleteFilesTitle}</h4>
-                    <p>{dl.deleteFilesDesc}</p>
-                  </div>
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
 
       <section className="downloads-list">
         <div className="task-grid">

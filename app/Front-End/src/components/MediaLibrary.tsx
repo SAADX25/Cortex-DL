@@ -150,9 +150,15 @@ export default function MediaLibrary() {
 
   useEffect(() => {
     if (activeTab !== 'library') return
-    void refresh()
+    const alreadyLoaded = useMediaLibraryStore.getState().loaded
+    void refresh({ revalidateArtwork: !alreadyLoaded })
+    let lastFocusRefresh = Date.now()
     const focus = () => {
-      if (!document.hidden) void refresh()
+      if (document.hidden) return
+      const now = Date.now()
+      if (now - lastFocusRefresh < 3000) return
+      lastFocusRefresh = now
+      void refresh({ revalidateArtwork: false })
     }
     window.addEventListener('focus', focus)
     document.addEventListener('visibilitychange', focus)

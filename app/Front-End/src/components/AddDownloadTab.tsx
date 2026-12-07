@@ -3,7 +3,17 @@ import { primaryAnalysis } from '../lib/analysisSession'
 import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { formatMessage, translations } from '../translations'
-import { FolderPlus, Scissors, UploadCloud, AlertCircle } from 'lucide-react'
+import {
+  FolderPlus,
+  Scissors,
+  UploadCloud,
+  AlertCircle,
+  KeyRound,
+  Upload,
+  ExternalLink,
+} from 'lucide-react'
+import { GET_COOKIES_EXTENSION_URL } from '../../../Shared/cookieVault'
+import { CookiesVaultModal } from './CookiesVaultCard'
 import AnimatedSegmentedControl from './AnimatedSegmentedControl'
 import type { TrimRange } from './AdvancedTrimmer/AdvancedTrimmer'
 import { getTrimmerContext } from './AdvancedTrimmer/trimSource'
@@ -15,7 +25,7 @@ import QuickAccessBar from '../platforms/QuickAccessBar'
 import { variantLabel } from '../lib/variantLabel'
 import { MAX_BATCH_ITEMS } from '../constants/limits'
 import { useUIStore } from '../stores/useUIStore'
-import { useLang } from '../stores/useSettingsStore'
+import { useLang, useSettingsStore } from '../stores/useSettingsStore'
 import { useFormStore, useAvailableVideoQualities } from '../stores/useFormStore'
 import {
   onPasteAndAnalyze,
@@ -48,6 +58,7 @@ export type BatchItem = {
   format: any
   loading?: boolean
   quality?: string | null
+  authSource?: AuthSource
   status?: BatchItemStatus
   errorMessage?: string
 }
@@ -98,8 +109,27 @@ const AddDownloadTab: React.FC = () => {
   const setCommentsSuccessPath = useCommentsStore(s => s.setCommentsSuccessPath)
   const setIsCommentsDownloading = useCommentsStore(s => s.setIsCommentsDownloading)
 
+  const cookieVault = useSettingsStore(s => s.cookieVault)
+  const cookieImporting = useSettingsStore(s => s.cookieImporting)
+  const importCookiesFile = useSettingsStore(s => s.importCookiesFile)
+
   const [isTrimmerOpen, setIsTrimmerOpen] = useState(false)
   const [isDraggingOver, setIsDraggingOver] = useState(false)
+  const [isCookiesModalOpen, setIsCookiesModalOpen] = useState(false)
+
+  const isAuthError = Boolean(
+    globalError &&
+    [t.youtube_auth_required, t.platform_auth_required, t.threads_post_unavailable].includes(
+      globalError,
+    ),
+  )
+
+  const reanalyzeIfUrlPresent = () => {
+    const trimmed = useUIStore.getState().url.trim()
+    if (/^https?:\/\//i.test(trimmed)) {
+      void handleAnalyzeUrlDirectly(trimmed)
+    }
+  }
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
@@ -276,6 +306,24 @@ const AddDownloadTab: React.FC = () => {
                 <option value="50M">50 MB/s</option>
                 <option value="100M">100 MB/s</option>
               </select>
+
+              <button
+                type="button"
+                className={`cortex-pill cursor-pointer${cookieVault.hasCookies ? ' cookies-pill--active' : ''}`}
+                title={t.cookies.pillTooltip}
+                onClick={() => setIsCookiesModalOpen(true)}
+              >
+                {cookieVault.hasCookies ? (
+                  <span className="cookies-pill-dot" aria-hidden="true" />
+                ) : (
+                  <KeyRound size={15} className="text-cyan-400" />
+                )}
+                <span className="text-white text-sm font-medium">
+                  {cookieVault.hasCookies
+                    ? formatMessage(t.cookies.pillActive, { count: cookieVault.platforms.length })
+                    : t.cookies.pillLabel}
+                </span>
+              </button>
             </div>
           </div>
 
@@ -575,10 +623,39 @@ const AddDownloadTab: React.FC = () => {
         {globalError ? (
           <div className="global-error-banner" role="alert" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
             <AlertCircle size={19} />
-            <span>{globalError}</span>
+            <div className="error-banner-body">
+              <span>{globalError}</span>
+              {isAuthError && (
+                <div className="error-banner-actions">
+                  <button
+                    type="button"
+                    className="error-banner-btn error-banner-btn--primary"
+                    disabled={cookieImporting}
+                    onClick={() => void importCookiesFile(reanalyzeIfUrlPresent)}
+                  >
+                    <Upload size={14} />
+                    <span>{cookieImporting ? t.cookies.importing : t.cookies.importBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="error-banner-btn error-banner-btn--secondary"
+                    onClick={() => void onOpenExternal(GET_COOKIES_EXTENSION_URL)}
+                  >
+                    <ExternalLink size={14} />
+                    <span>{t.cookies.getExtensionBtn}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         ) : null}
       </section>
+
+      <CookiesVaultModal
+        isOpen={isCookiesModalOpen}
+        onClose={() => setIsCookiesModalOpen(false)}
+        onImported={reanalyzeIfUrlPresent}
+      />
 
       {batchItems.length > 0 && (
         <div className="w-full mt-auto pt-4 flex-none">

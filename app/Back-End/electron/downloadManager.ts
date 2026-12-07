@@ -162,16 +162,25 @@ export class DownloadManager {
     }
   }
 
+  private saveTasksImmediate(tasks: DownloadTask[]): void {
+    if (tasks.length === 0) return
+    try {
+      const trans = db.transaction((list: DownloadTask[]) => {
+        for (const t of list) this.upsertTaskToDb(t)
+      })
+      trans(tasks)
+    } catch (err) {
+      log.error('Failed to save tasks to SQLite:', err)
+    }
+  }
+
   private saveStateImmediate(taskId?: string): void {
     try {
       if (taskId) {
         const task = this.tasks.get(taskId)
         if (task) this.upsertTaskToDb(task)
       } else {
-        const trans = db.transaction((tasks: DownloadTask[]) => {
-          for (const t of tasks) this.upsertTaskToDb(t)
-        })
-        trans(Array.from(this.tasks.values()))
+        this.saveTasksImmediate(Array.from(this.tasks.values()))
       }
     } catch (err) {
       log.error('Failed to save tasks to SQLite:', err)
@@ -336,6 +345,7 @@ export class DownloadManager {
       endTime: input.endTime,
       trimMode: input.trimMode,
       ytdlpFormatId: input.ytdlpFormatId,
+      authSource: input.authSource,
       fps: input.fps,
       isLive: input.isLive,
     }
@@ -401,6 +411,7 @@ export class DownloadManager {
         endTime: input.endTime,
         trimMode: input.trimMode,
         ytdlpFormatId: input.ytdlpFormatId,
+        authSource: input.authSource,
         fps: input.fps,
         isLive: input.isLive,
       }
@@ -412,7 +423,7 @@ export class DownloadManager {
     }
 
     if (created.length > 0) {
-      this.saveStateImmediate()
+      this.saveTasksImmediate(created)
       for (const task of created) sendUpdate(this.win, task)
 
       this.schedule()
@@ -632,25 +643,21 @@ export class DownloadManager {
         const task = this.mustGet(taskId)
         const previousPhase = task.phase
 
-        for (const key of [
-          'totalBytes',
-          'downloadedBytes',
-          'speedBytesPerSec',
-          'downloadPercent',
-          'convertingPercent',
-          'resumeChunks',
-          'supportsRanges',
-          'etag',
-          'lastModified',
-          'title',
-          'thumbnail',
-          'ytdlpStreams',
-          'ytdlpExpectedBytes',
-          'ytdlpExpectedStreamCount',
-          'isLive',
-        ] as const) {
-          Object.assign(task, { [key]: t[key] })
-        }
+        task.totalBytes = t.totalBytes
+        task.downloadedBytes = t.downloadedBytes
+        task.speedBytesPerSec = t.speedBytesPerSec
+        task.downloadPercent = t.downloadPercent
+        task.convertingPercent = t.convertingPercent
+        task.resumeChunks = t.resumeChunks
+        task.supportsRanges = t.supportsRanges
+        task.etag = t.etag
+        task.lastModified = t.lastModified
+        task.title = t.title
+        task.thumbnail = t.thumbnail
+        task.ytdlpStreams = t.ytdlpStreams
+        task.ytdlpExpectedBytes = t.ytdlpExpectedBytes
+        task.ytdlpExpectedStreamCount = t.ytdlpExpectedStreamCount
+        task.isLive = t.isLive
         if (t.status === 'merging' || t.status === 'converting') task.status = t.status
         task.phase =
           t.phase === 'trimming' || t.phase === 'validating' || t.phase === 'finalizing'

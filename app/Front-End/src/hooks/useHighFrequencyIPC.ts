@@ -1,45 +1,83 @@
-// Bridges high-frequency download IPC ticks: updates card DOM directly and throttles Zustand writes.
+// Bridges high-frequency download IPC ticks: updates visible card DOM directly and buffers hidden-tab progress.
 import { useEffect, useRef, type RefObject } from 'react'
 import { type DownloadTask } from '../../../Shared/types'
 import { getProgressView } from '../../../Shared/progressModel'
+import { formatEta, formatSpeed, formatTaskSize } from '../lib/downloadHelpers'
 import { useSettingsStore } from '../stores/useSettingsStore'
-import { translations } from '../translations'
+import { useUIStore } from '../stores/useUIStore'
 
 interface RegisteredDom {
   progressBarRef?: RefObject<HTMLDivElement | null>
   speedTextRef?: RefObject<HTMLSpanElement | null>
   percentTextRef?: RefObject<HTMLSpanElement | null>
+  sizeTextRef?: RefObject<HTMLSpanElement | null>
+  etaTextRef?: RefObject<HTMLSpanElement | null>
 }
 
-// Direct DOM refs per task let progress bars update smoothly without triggering React re-renders on every IPC tick.
+// Direct DOM refs per task let progress bars and live stats update smoothly without React re-renders.
 const domRegistry = new Map<string, RegisteredDom>()
 
 const lastSent = new Map<string, number>()
 
 const lastStructure = new Map<string, string>()
 
+// Latest non-structural task snapshots received while the Downloads tab is hidden.
+const deferredUpdates = new Map<string, DownloadTask>()
+
 let ipcListenersStarted = false
 
-const ZUSTAND_THROTTLE_MS = 250
+const ZUSTAND_THROTTLE_MS = 1000
 
 const TERMINAL = new Set(['completed', 'error', 'canceled', 'paused'])
 
+function isDownloadsTabVisible(): boolean {
+  return useUIStore.getState().activeTab === 'downloads'
+}
+
 export function startHighFrequencyIPCListeners(opts: {
   upsertTask: (task: DownloadTask) => void
+  upsertTasksBatch?: (tasks: DownloadTask[]) => void
 }): () => void {
   if (ipcListenersStarted) return () => {}
   ipcListenersStarted = true
+
+  const flushDeferred = () => {
+    if (deferredUpdates.size === 0) return
+    const batch = Array.from(deferredUpdates.values())
+    deferredUpdates.clear()
+    const now = Date.now()
+    for (const task of batch) {
+      lastSent.set(task.id, now)
+      updateTaskDom(task)
+    }
+    if (opts.upsertTasksBatch) {
+      opts.upsertTasksBatch(batch)
+    } else {
+      for (const task of batch) opts.upsertTask(task)
+    }
+  }
+
   const receive = (task: DownloadTask) => {
     if (!task?.id) return
-    updateTaskDom(task)
-    publishTask(task, opts)
+    const visible = isDownloadsTabVisible()
+    if (visible) updateTaskDom(task)
+    publishTask(task, opts, visible)
   }
+
   const disposeUpdated = window.cortexDl.onDownloadUpdated(receive)
+  const disposeTabWatch = useUIStore.subscribe((state, previous) => {
+    if (state.activeTab === 'downloads' && previous.activeTab !== 'downloads') {
+      flushDeferred()
+    }
+  })
+
   return () => {
+    disposeTabWatch()
     disposeUpdated()
     ipcListenersStarted = false
     lastSent.clear()
     lastStructure.clear()
+    deferredUpdates.clear()
   }
 }
 
@@ -59,6 +97,12 @@ export function useHighFrequencyIPC(taskId: string | undefined, options: Registe
       },
       get percentTextRef() {
         return optionsRef.current.percentTextRef
+      },
+      get sizeTextRef() {
+        return optionsRef.current.sizeTextRef
+      },
+      get etaTextRef() {
+        return optionsRef.current.etaTextRef
       },
     }
     domRegistry.set(taskId, refs)
@@ -96,44 +140,60 @@ function updateTaskDom(task: DownloadTask): void {
           : progress.phase
     for (const cls of PHASE_CLASSES) bar.classList.toggle(cls, cls === target)
   }
-  if (refs.percentTextRef?.current) refs.percentTextRef.current.innerText = progress.percentLabel
-  if (refs.speedTextRef?.current)
-    refs.speedTextRef.current.innerText = formatSpeed(task.speedBytesPerSec)
+  const percentEl = refs.percentTextRef?.current
+  if (percentEl && percentEl.textContent !== progress.percentLabel) {
+    percentEl.textContent = progress.percentLabel
+  }
+  const speedEl = refs.speedTextRef?.current
+  if (speedEl) {
+    const speedLabel = formatSpeed(task.speedBytesPerSec, useSettingsStore.getState().lang)
+    if (speedEl.textContent !== speedLabel) speedEl.textContent = speedLabel
+  }
+  const sizeEl = refs.sizeTextRef?.current
+  if (sizeEl) {
+    const sizeLabel = formatTaskSize(task, progress.phase)
+    if (sizeEl.textContent !== sizeLabel) sizeEl.textContent = sizeLabel
+  }
+  const etaEl = refs.etaTextRef?.current
+  if (etaEl) {
+    const etaLabel =
+      progress.phase === 'downloading' && (task.totalBytes ?? 0) > 0
+        ? formatEta(task.etaSeconds ?? 0, 1)
+        : ''
+    if (etaEl.textContent !== etaLabel) etaEl.textContent = etaLabel
+  }
 }
 
 function structuralKey(task: DownloadTask): string {
   const progress = getProgressView(task)
-  return `${progress.phase}|${task.errorMessage ?? ''}|speed=${(task.speedBytesPerSec ?? 0) > 0}|total=${(task.totalBytes ?? 0) > 0}|known=${progress.overallProgress !== null}`
+  const knownTotal = (task.totalBytes ?? 0) > 0
+  const hasSize = knownTotal || task.downloadedBytes > 0 || task.outputBytes != null
+  const hasEta = progress.phase === 'downloading' && knownTotal && (task.etaSeconds ?? 0) > 0
+  return `${task.status}|${progress.phase}|${task.title ?? ''}|${task.thumbnail ?? ''}|${task.errorMessage ?? ''}|speed=${(task.speedBytesPerSec ?? 0) > 0}|size=${hasSize}|eta=${hasEta}|known=${progress.overallProgress !== null}`
 }
 
-// Flush to Zustand immediately on terminal states or structural UI changes; otherwise throttle to 250ms.
-function publishTask(task: DownloadTask, opts: { upsertTask: (task: DownloadTask) => void }): void {
+// Flush to Zustand immediately on terminal states or structural UI changes; buffer while hidden and throttle when visible.
+function publishTask(
+  task: DownloadTask,
+  opts: { upsertTask: (task: DownloadTask) => void },
+  visible: boolean,
+): void {
   const now = Date.now()
   const key = structuralKey(task)
   const previous = lastStructure.get(task.id)
   const last = lastSent.get(task.id) ?? 0
-  if (
-    !TERMINAL.has(task.status) &&
-    key === previous &&
-    last !== 0 &&
-    now - last < ZUSTAND_THROTTLE_MS
-  )
-    return
+  const isStructuralOrTerminal = TERMINAL.has(task.status) || key !== previous || last === 0
+
+  if (!isStructuralOrTerminal) {
+    if (!visible) {
+      deferredUpdates.set(task.id, { ...task })
+      return
+    }
+    if (now - last < ZUSTAND_THROTTLE_MS) return
+  }
+
+  deferredUpdates.delete(task.id)
   lastStructure.set(task.id, key)
   lastSent.set(task.id, now)
   opts.upsertTask({ ...task })
-}
-
-function formatSpeed(bytesPerSec: number | null): string {
-  if (bytesPerSec == null || bytesPerSec <= 0) return '-'
-  const unitSuffix = translations[useSettingsStore.getState().lang].speed_unit
-  const units = ['B', 'KB', 'MB', 'GB']
-  let value = bytesPerSec
-  let i = 0
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024
-    i++
-  }
-  const digits = i === 0 ? 0 : value < 10 ? 2 : value < 100 ? 1 : 0
-  return `${value.toFixed(digits)} ${units[i]}/${unitSuffix}`
 }

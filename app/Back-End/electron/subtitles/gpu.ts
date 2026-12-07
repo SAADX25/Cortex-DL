@@ -1,6 +1,7 @@
 // Windows NVIDIA GPU detection via nvidia-smi and VRAM layer budgeting for Whisper/Llama.
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import { setPriority, constants as osConstants } from 'node:os'
 import path from 'node:path'
 
 export type NvidiaGpu = {
@@ -10,6 +11,9 @@ export type NvidiaGpu = {
   freeMB: number
   capability: number
 }
+
+let cachedGpuProbe: { checkedAt: number; gpu: NvidiaGpu | null } | null = null
+let pendingGpuProbe: Promise<NvidiaGpu | null> | null = null
 
 export function parseNvidiaDevices(output: string): NvidiaGpu[] {
   return output
@@ -39,8 +43,7 @@ export function parseNvidiaDevices(output: string): NvidiaGpu[] {
     .sort((a, b) => b.freeMB - a.freeMB)
 }
 
-export async function detectNvidiaGpu(signal?: AbortSignal): Promise<NvidiaGpu | null> {
-  if (process.platform !== 'win32') return null
+async function probeNvidiaGpu(signal?: AbortSignal): Promise<NvidiaGpu | null> {
   const candidates = [
     path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'nvidia-smi.exe'),
     path.join(
@@ -60,8 +63,8 @@ export async function detectNvidiaGpu(signal?: AbortSignal): Promise<NvidiaGpu |
     )
       continue
     try {
-      const output = await new Promise<string>((resolve, reject) =>
-        execFile(
+      const output = await new Promise<string>((resolve, reject) => {
+        const child = execFile(
           binary,
           [
             '--query-gpu=index,name,memory.total,memory.free,compute_cap',
@@ -69,14 +72,50 @@ export async function detectNvidiaGpu(signal?: AbortSignal): Promise<NvidiaGpu |
           ],
           { windowsHide: true, timeout: 3000, maxBuffer: 8192, signal },
           (error, stdout) => (error ? reject(error) : resolve(stdout)),
-        ),
-      )
+        )
+        child.once('spawn', () => {
+          try {
+            if (child.pid) setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL)
+          } catch {
+            // Ignore OS priority errors on restricted environments.
+          }
+        })
+      })
       return parseNvidiaDevices(output)[0] ?? null
     } catch {
       signal?.throwIfAborted()
     }
   }
   return null
+}
+
+export async function detectNvidiaGpu(
+  signal?: AbortSignal,
+  options?: { maxAgeMs?: number },
+): Promise<NvidiaGpu | null> {
+  if (process.platform !== 'win32') return null
+  signal?.throwIfAborted()
+  const maxAgeMs = options?.maxAgeMs ?? 0
+  if (maxAgeMs > 0 && cachedGpuProbe && Date.now() - cachedGpuProbe.checkedAt < maxAgeMs) {
+    return cachedGpuProbe.gpu
+  }
+  // Coalesce passive readiness probes so repeated tab visits don't repeatedly wake hybrid GPUs.
+  if (maxAgeMs > 0 && !signal) {
+    if (!pendingGpuProbe) {
+      pendingGpuProbe = probeNvidiaGpu()
+        .then(gpu => {
+          cachedGpuProbe = { checkedAt: Date.now(), gpu }
+          return gpu
+        })
+        .finally(() => {
+          pendingGpuProbe = null
+        })
+    }
+    return pendingGpuProbe
+  }
+  const gpu = await probeNvidiaGpu(signal)
+  cachedGpuProbe = { checkedAt: Date.now(), gpu }
+  return gpu
 }
 
 export function translationGpuLayers(model: 'standard' | 'quality', freeMB: number): number {

@@ -140,7 +140,7 @@ export default function SubtitleStudio() {
           refreshQueued = false
           void refresh()
         } else if (!disposed && activeTab === 'subtitles')
-          timer = setTimeout(() => void refresh(), 5000)
+          timer = setTimeout(() => void refresh(), 30000)
       }
     }
     const focus = () => {

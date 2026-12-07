@@ -4,6 +4,13 @@ Released installers are listed on [GitHub Releases](https://github.com/SAADX25/C
 
 ## Unreleased
 
+## 2.6.0
+
+- Add an Encrypted Cookies Vault (`cookies.txt`, encrypted locally with Windows DPAPI) with per-platform scoping and public-first fallback for private or restricted links across Facebook, Instagram, YouTube, TikTok, and more.
+- Remove legacy browser session extraction and automatically purge obsolete legacy settings on upgrade while preserving download history and media library data.
+- Eliminate UI freezes and stutters during startup, active downloads, and sidebar tab navigation by batching history hydration, buffering hidden-tab IPC progress updates, optimizing GPU/CSS compositing, caching passive subtitle GPU probes, and lowering background worker process priority.
+- Polish modal overlays (full-window portal backdrop covering the sidebar) and simplify the Cookies Vault interface.
+- Update pinned `yt-dlp` engine to `2026.12.06` (alongside `FFmpeg 9.1` and `Deno 2.9.8`).
 - Show animated analysis stages while video details and qualities load, in English and Arabic.
 - Restore missing engines using a pinned FFmpeg release and clearer setup controls and errors.
 - Protect release tags from reuse or movement, with local Git guards and CI checks.
