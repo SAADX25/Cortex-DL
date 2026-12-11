@@ -22,7 +22,21 @@ export function withExtension(filename: string, extensionWithoutDot: string): st
     ? extensionWithoutDot.slice(1)
     : extensionWithoutDot
   const base = filename.replace(/\.[^.]+$/i, '')
-  return `${base}.${ext}`
+  return fitFilename(`${base}.${ext}`)
+}
+
+// NTFS limits a component to 255 UTF-16 code units, including its extension and suffix.
+export function fitFilename(filename: string, suffix = ''): string {
+  const { name, ext } = path.parse(filename)
+  const available = 255 - ext.length - suffix.length
+  if (available < 1) throw new Error('Filename extension or suffix is too long')
+  let stem = name.replace(/[. ]+$/, '') || 'download'
+  if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(stem)) stem = '_' + stem
+  stem = stem.slice(0, available)
+  // Do not split an astral character when truncating a Unicode title.
+  if (/[\uD800-\uDBFF]$/.test(stem)) stem = stem.slice(0, -1)
+  stem = stem.replace(/[. ]+$/, '') || 'download'.slice(0, available)
+  return `${stem}${suffix}${ext}`
 }
 
 function parseFilenameFromUrl(url: string): string | null {

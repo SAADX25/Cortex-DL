@@ -1,6 +1,7 @@
 // yt-dlp download engine for YouTube and other supported sites, with Threads delegation and HLS fallback.
 import { ensureEnginesReady, engineExecutionFailed } from './engineManager'
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
+import { type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawnOwnedProcess, waitForProcessClose } from '../processTree'
 import { existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import path from 'node:path'
@@ -316,7 +317,7 @@ export class YoutubeEngine implements IEngine {
       task.url,
     ]
 
-    const proc = spawn(ytDlpPath, metaArgs, {
+    const proc = spawnOwnedProcess(ytDlpPath, metaArgs, {
       windowsHide: true,
       detached: process.platform !== 'win32',
       env: { ...process.env, PYTHONUNBUFFERED: '1', ELECTRON_RUN_AS_NODE: '1' },
@@ -330,9 +331,9 @@ export class YoutubeEngine implements IEngine {
     }
     runtime.abortController?.signal.addEventListener('abort', onAbort, { once: true })
     proc.stderr.resume()
-    const closed = new Promise<void>(resolve => {
-      proc.on('close', () => resolve())
-      proc.on('error', () => resolve())
+    const closed = waitForProcessClose(proc, {
+      signal: runtime.abortController?.signal,
+      timeoutMs: META_TIMEOUT_MS + 8000,
     })
     let timeout: ReturnType<typeof setTimeout> | null = null
 
@@ -414,7 +415,7 @@ export class YoutubeEngine implements IEngine {
     profile: Profile,
     sectionBounds?: { start: number; end?: number } | null,
   ): Promise<YtdlpRunResult> {
-    const proc = spawn(getBinaryPath('yt-dlp'), args, {
+    const proc = spawnOwnedProcess(getBinaryPath('yt-dlp'), args, {
       windowsHide: true,
       detached: process.platform !== 'win32',
       env: { ...process.env, PYTHONUNBUFFERED: '1', ELECTRON_RUN_AS_NODE: '1' },
@@ -550,11 +551,8 @@ export class YoutubeEngine implements IEngine {
       }
     })
 
-    const exitCode: number = await new Promise(resolve => {
-      proc.on('close', code => resolve(code ?? 1))
-      proc.on('error', error => engineExecutionFailed('yt-dlp', error))
-      proc.on('error', () => resolve(1))
-    })
+    proc.on('error', error => engineExecutionFailed('yt-dlp', error))
+    const exitCode = await waitForProcessClose(proc, { signal: runtime.abortController?.signal })
 
     clearInterval(watchdog)
     await killProcessTree(proc)

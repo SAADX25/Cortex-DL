@@ -185,24 +185,32 @@ export function registerIpcHandlers(deps: IpcDependencies): void {
   ipcMain.handle('cortexdl:update:cancel', async () => getUpdateService().cancelDownload())
   ipcMain.handle('cortexdl:restart-app', async () => getUpdateService().quitAndInstall())
 
-  ipcMain.handle('cortexdl:uninstall-app', () => {
+  ipcMain.handle('cortexdl:uninstall-app', async () => {
     try {
       const uninstallerPath = path.join(path.dirname(app.getPath('exe')), 'Uninstall Cortex DL.exe')
       if (existsSync(uninstallerPath)) {
-        const child = spawn(uninstallerPath, [], {
-          detached: true,
-          stdio: 'ignore',
-          windowsHide: true,
+        await new Promise<void>((resolve, reject) => {
+          const child = spawn(uninstallerPath, [], {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          })
+          child.once('error', reject)
+          child.once('spawn', () => {
+            child.unref()
+            resolve()
+          })
         })
-        child.unref()
       } else {
         log.error('Uninstaller not found at:', uninstallerPath)
-        shell.openExternal('ms-settings:appsfeatures')
+        await shell.openExternal('ms-settings:appsfeatures')
+        return
       }
       log.info('Exiting app...')
       app.quit()
     } catch (error) {
       log.error('Uninstall error:', error)
+      await shell.openExternal('ms-settings:appsfeatures')
     }
   })
 

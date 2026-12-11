@@ -29,6 +29,7 @@ import {
   isHttpUrl,
   isM3u8Url,
   withExtension,
+  fitFilename,
   getDefaultFilename,
   sendUpdate,
   throttledSendUpdate,
@@ -64,7 +65,7 @@ export class DownloadManager {
   private win: BrowserWindow | null = null
   private maxConcurrent = 3
   private active = new Set<string>()
-  private pausingAll = false
+  private pausingAll = 0
 
   private retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private countedStats = new Set<string>()
@@ -165,8 +166,7 @@ export class DownloadManager {
     filename = filenameTransforms[engine]?.(filename) ?? filename
     filename = withExtension(filename, targetFormat)
 
-    const filePath = this.reserveOutputPath(finalDirectory, filename)
-    filename = path.basename(filePath)
+    const filePath = path.join(finalDirectory, filename)
     const now = nowMs()
 
     return {
@@ -206,6 +206,8 @@ export class DownloadManager {
     }
 
     const task = await this.buildQueuedTask(input)
+    task.filePath = this.reserveOutputPath(task.directory, task.filename)
+    task.filename = path.basename(task.filePath)
     this.tasks.set(task.id, task)
     this.runtime.set(task.id, this.freshRuntime())
     this.saveStateImmediate(task.id)
@@ -224,15 +226,21 @@ export class DownloadManager {
       if (!isHttpUrl(input.url)) continue
 
       const task = await this.buildQueuedTask(input)
-      this.tasks.set(task.id, task)
-      this.runtime.set(task.id, this.freshRuntime())
       created.push(task)
-      log.info(
-        `[DM] Batch task added: ${task.id} engine=${task.engine} url=${input.url.slice(0, 60)}`,
-      )
     }
 
     if (created.length > 0) {
+      // Re-reserve synchronously at commit time: other add calls may have finished while
+      // directories were being prepared, and items in this batch may share a filename.
+      for (const task of created) {
+        task.filePath = this.reserveOutputPath(task.directory, task.filename)
+        task.filename = path.basename(task.filePath)
+        this.tasks.set(task.id, task)
+        this.runtime.set(task.id, this.freshRuntime())
+        log.info(
+          `[DM] Batch task added: ${task.id} engine=${task.engine} url=${task.url.slice(0, 60)}`,
+        )
+      }
       this.store.saveTasks(created)
       for (const task of created) sendUpdate(this.win, task)
       this.schedule()
@@ -365,7 +373,7 @@ export class DownloadManager {
   }
 
   async pauseAll(): Promise<void> {
-    this.pausingAll = true
+    this.pausingAll++
     const activeIds = Array.from(this.tasks.values())
       .filter(
         t =>
@@ -380,7 +388,7 @@ export class DownloadManager {
     try {
       await Promise.allSettled(activeIds.map(id => this.pause(id)))
     } finally {
-      this.pausingAll = false
+      if (--this.pausingAll === 0) this.schedule()
     }
   }
 
@@ -411,14 +419,13 @@ export class DownloadManager {
   }
 
   private reserveOutputPath(directory: string, filename: string, exceptId?: string): string {
-    const parsed = path.parse(filename)
-    let candidate = path.join(directory, filename)
+    let candidate = path.join(directory, fitFilename(filename))
     let suffix = 1
     const reserved = (filePath: string) =>
       existsSync(filePath) ||
       Array.from(this.tasks.values()).some(t => t.id !== exceptId && t.filePath === filePath)
     while (reserved(candidate)) {
-      candidate = path.join(directory, `${parsed.name}_${suffix++}${parsed.ext}`)
+      candidate = path.join(directory, fitFilename(filename, `_${suffix++}`))
     }
     return candidate
   }
