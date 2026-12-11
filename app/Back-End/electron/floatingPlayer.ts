@@ -50,7 +50,8 @@ export function installFloatingPlayerWindow(owner: BrowserWindow): void {
     child.webContents.on('will-redirect', event => event.preventDefault())
     child.once('closed', () => {
       floating = null
-      if (!owner.webContents.isDestroyed()) owner.webContents.setBackgroundThrottling(throttled)
+      if (!owner.isDestroyed() && !owner.webContents.isDestroyed())
+        owner.webContents.setBackgroundThrottling(throttled)
     })
   })
 }

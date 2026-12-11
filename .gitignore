@@ -71,3 +71,7 @@ app/*.tmp
 app/smoke-results/
 
 app/installer-validation/
+
+# Local scanner state and generated native binaries
+.desloppify/
+app/native/process-supervisor/build/

@@ -24,7 +24,11 @@ suite('Floating player policy', test => {
   Module._load = originalLoad
 
   test('floating window policy permits one trusted surface, blocks navigation and restores background throttling', () => {
-    const owner = { getBounds: () => ({}), webContents: new EventEmitter() },
+    const owner = {
+        getBounds: () => ({}),
+        isDestroyed: () => false,
+        webContents: new EventEmitter(),
+      },
       content = owner.webContents
     let handler,
       childHandler,
@@ -84,6 +88,32 @@ suite('Floating player policy', test => {
     child.emit('closed')
     assert.equal(throttled, true)
     assert.equal(handler(request).action, 'allow')
+  })
+
+  test('closing the floating child after its owner is destroyed never reads destroyed webContents', () => {
+    let destroyed = false
+    const content = new EventEmitter()
+    Object.assign(content, {
+      setWindowOpenHandler() {},
+      getBackgroundThrottling: () => true,
+      setBackgroundThrottling() {},
+      isDestroyed: () => false,
+    })
+    const owner = {
+      isDestroyed: () => destroyed,
+      get webContents() {
+        if (destroyed) throw new TypeError('Object has been destroyed')
+        return content
+      },
+    }
+    installFloatingPlayerWindow(owner)
+    const child = new EventEmitter()
+    child.setMenu = () => {}
+    child.webContents = new EventEmitter()
+    child.webContents.setWindowOpenHandler = () => {}
+    content.emit('did-create-window', child, { frameName: 'cortex-floating-player' })
+    destroyed = true
+    assert.doesNotThrow(() => child.emit('closed'))
   })
 })
 

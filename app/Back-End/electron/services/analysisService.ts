@@ -2,7 +2,7 @@
 import { normalizeAnalysisUrl } from '../../../Shared/analysisUrl'
 import log from 'electron-log'
 import { engineExecutionFailed } from '../engines/engineManager'
-import { spawn } from 'node:child_process'
+import { spawnOwnedProcess, waitForProcessClose } from '../processTree'
 import { killProcessTree, lowerProcessPriority } from '../utils'
 import { StringDecoder } from 'node:string_decoder'
 
@@ -177,7 +177,7 @@ export function extractAnalysis(
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const start = Date.now()
-    const child = spawn(binary, args, {
+    const child = spawnOwnedProcess(binary, args, {
       windowsHide: true,
       detached: process.platform !== 'win32',
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
@@ -215,7 +215,7 @@ export function extractAnalysis(
     child.on('error', error => {
       failure = error
     })
-    child.on('close', async code => {
+    void waitForProcessClose(child, { signal, timeoutMs: timeoutMs + 8000 }).then(async code => {
       analysisTiming('ytdlpExtractionMs', start)
       clearTimeout(timer)
       signal.removeEventListener('abort', stop)

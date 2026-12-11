@@ -1320,10 +1320,11 @@ suite('Download attempts', test => {
               url: `http://127.0.0.1:${server.address().port}/clip.mp4`,
             }),
             manager = managerFor(t)
-          const spawn = cp.spawn,
+          const ownedProcesses = require('../Back-End/electron/processTree.ts')
+          const spawn = ownedProcesses.spawnOwnedProcess,
             children = []
           let stopped
-          cp.spawn = (binary, args, opts) => {
+          ownedProcesses.spawnOwnedProcess = (binary, args, opts) => {
             const child = spawn(binary, args, opts)
             children.push(child)
             if (action !== 'success' && binary.includes('yt-dlp') && args.includes('-o'))
@@ -1336,7 +1337,7 @@ suite('Download attempts', test => {
             await manager.executeEngine(t.id)
             await stopped
           } finally {
-            cp.spawn = spawn
+            ownedProcesses.spawnOwnedProcess = spawn
           }
           assert.equal(
             t.status,

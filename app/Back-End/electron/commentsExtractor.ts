@@ -1,6 +1,6 @@
 // Extracts video comments via yt-dlp --write-comments and saves a readable text report.
 import { ensureEnginesReady, engineExecutionFailed } from './engines/engineManager'
-import { spawn } from 'node:child_process'
+import { spawnOwnedProcess, waitForProcessClose } from './processTree'
 import { promises as fsPromises } from 'node:fs'
 import log from 'electron-log'
 import { getBinaryPath } from './paths'
@@ -32,7 +32,7 @@ export async function extractAndSaveComments(
       url,
     ]
 
-    const proc = spawn(ytDlpPath, args, {
+    const proc = spawnOwnedProcess(ytDlpPath, args, {
       windowsHide: true,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     })
@@ -118,7 +118,7 @@ export async function extractAndSaveComments(
       }
     })
 
-    proc.on('close', async code => {
+    void waitForProcessClose(proc, { timeoutMs: COMMENTS_TIMEOUT_MS + 8000 }).then(async code => {
       clearTimeout(timeout)
       if (aborted || code !== 0) {
         log.warn(`[CommentsExtractor] Extraction exited with code ${code} (aborted=${aborted}).`)

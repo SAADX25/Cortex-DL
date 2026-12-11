@@ -1,5 +1,5 @@
 // Canvas rendering hooks for the in-app MediaPlayer: WebAudio frequency visualizer and 15fps video ambilight
-import { useEffect, type MutableRefObject, type RefObject } from 'react'
+import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 import { clearMediaCanvas, releaseAudioGraph, stopPlayerFrame } from './mediaSession'
 import { markAudioContext } from './mediaDiagnostics'
 
@@ -34,6 +34,7 @@ export function useAudioVisualizer({
   sourceRef,
   audioCleanupRef,
 }: AudioVisualizerOptions): void {
+  const graphGeneration = useRef(0)
   useEffect(() => {
     if (!isOpen || mediaType !== 'audio' || safeMode) return
 
@@ -44,7 +45,18 @@ export function useAudioVisualizer({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    if (audioContextRef.current || sessionClosedRef.current) return
+    if (sessionClosedRef.current) return
+    const generation = ++graphGeneration.current
+    // StrictMode replays effects on the same media element. Chromium permits only
+    // one source node per element, even after its AudioContext has been closed.
+    const releaseAfterReplay = (cleanup: () => Promise<void>) => () => {
+      queueMicrotask(() => {
+        if (graphGeneration.current === generation) void cleanup()
+      })
+    }
+    if (audioContextRef.current && audioCleanupRef.current) {
+      return releaseAfterReplay(audioCleanupRef.current)
+    }
     let audioCtx: AudioContext | null = null
     let analyser: AnalyserNode
     let source: MediaElementAudioSourceNode
@@ -168,9 +180,7 @@ export function useAudioVisualizer({
     }
     audioCleanupRef.current = cleanup
 
-    return () => {
-      void cleanup()
-    }
+    return releaseAfterReplay(cleanup)
   }, [
     safeMode,
     isOpen,

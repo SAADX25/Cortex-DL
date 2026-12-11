@@ -37,7 +37,7 @@
     "!node_modules/**/.vscode/**",
     "!**/*.log"
   ],
-  "extraResources": [{ "from": "build-manifest.json", "to": "build-manifest.json" }, { "from": "THIRD-PARTY-NOTICES.txt", "to": "THIRD-PARTY-NOTICES.txt" }],
+  "extraResources": [{ "from": "build-manifest.json", "to": "build-manifest.json" }, { "from": "THIRD-PARTY-NOTICES.txt", "to": "THIRD-PARTY-NOTICES.txt" }, { "from": "native/process-supervisor/build/Release/cortex-process-supervisor.exe", "to": "native/cortex-process-supervisor.exe" }],
   "mac": {
     "target": [
       "dmg"

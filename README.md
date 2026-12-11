@@ -93,6 +93,8 @@ Cortex-DL/
 
 **Requirements:** Windows 10/11 (x64) and **Node.js 24.x**.
 
+Building from source also requires **CMake 3.21+**, **MSVC C++ Build Tools**, and the **Windows 10 SDK** for the small process supervisor. `npm run engines:stage`, `npm test`, and the app build compile it when needed. The installer bundles the resulting executable; end users need no compiler, PowerShell, or additional runtime for it.
+
 ```bash
 # 1. Install dependencies and local release-tag Git hooks
 npm run setup
