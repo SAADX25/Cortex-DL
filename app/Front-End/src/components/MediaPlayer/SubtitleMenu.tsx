@@ -1,7 +1,8 @@
-// Accessible subtitle track selector that works inside both the main and floating windows
+// Accessible subtitle track selector with external subtitle import, sync offset, and text sizing.
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown, Subtitles } from 'lucide-react'
+import { Check, ChevronDown, FolderPlus, Minus, Plus, RotateCcw, Subtitles } from 'lucide-react'
 import type { PlayerSubtitleTrack } from '../../../../Shared/types'
+import type { SubtitleSize } from './playerUtils'
 import { useLang } from '../../stores/useSettingsStore'
 import { translations } from '../../translations'
 
@@ -22,16 +23,27 @@ export function SubtitleMenu({
   onChange,
   onOpenChange,
   isFloating,
+  subtitleDelay = 0,
+  onSubtitleDelayChange,
+  subtitleSize = 'md',
+  onSubtitleSizeChange,
+  onLoadExternalSubtitle,
 }: {
   tracks: PlayerSubtitleTrack[]
   active: number
   onChange: (index: number) => void
   onOpenChange?: (open: boolean) => void
   isFloating?: boolean
+  subtitleDelay?: number
+  onSubtitleDelayChange?: (delay: number) => void
+  subtitleSize?: SubtitleSize
+  onSubtitleSizeChange?: (size: SubtitleSize) => void
+  onLoadExternalSubtitle?: () => void
 }) {
   const lang = useLang(),
     ar = lang === 'ar'
-  const { subtitlesTitle: title, subtitlesOff: off, subtitlesStatusOff } = translations[lang].player
+  const p = translations[lang].player
+  const { subtitlesTitle: title, subtitlesOff: off, subtitlesStatusOff } = p
   const [open, setOpen] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null)
@@ -168,6 +180,92 @@ export function SubtitleMenu({
               {selected === index && <Check size={17} />}
             </button>
           ))}
+
+          {(onLoadExternalSubtitle || onSubtitleDelayChange || onSubtitleSizeChange) && (
+            <div className="subtitle-tools">
+              {onLoadExternalSubtitle && (
+                <button
+                  type="button"
+                  className="subtitle-tool-load"
+                  onClick={() => {
+                    onLoadExternalSubtitle()
+                    setOpen(false)
+                  }}
+                >
+                  <FolderPlus size={14} />
+                  <span>{p.subtitlesLoadExternal}</span>
+                </button>
+              )}
+
+              {onSubtitleDelayChange && (
+                <div className="subtitle-tool-row">
+                  <span className="subtitle-tool-label">{p.subtitlesDelay}</span>
+                  <div className="subtitle-delay-controls" dir="ltr">
+                    <button
+                      type="button"
+                      className="subtitle-tool-btn"
+                      onClick={() =>
+                        onSubtitleDelayChange(Number((subtitleDelay - 0.1).toFixed(1)))
+                      }
+                      aria-label="-0.1s"
+                    >
+                      <Minus size={12} />
+                    </button>
+                    <span className="subtitle-delay-value">
+                      {subtitleDelay > 0
+                        ? `+${subtitleDelay.toFixed(1)}s`
+                        : `${subtitleDelay.toFixed(1)}s`}
+                    </span>
+                    <button
+                      type="button"
+                      className="subtitle-tool-btn"
+                      onClick={() =>
+                        onSubtitleDelayChange(Number((subtitleDelay + 0.1).toFixed(1)))
+                      }
+                      aria-label="+0.1s"
+                    >
+                      <Plus size={12} />
+                    </button>
+                    {subtitleDelay !== 0 && (
+                      <button
+                        type="button"
+                        className="subtitle-tool-btn"
+                        onClick={() => onSubtitleDelayChange(0)}
+                        aria-label={p.equalizerReset}
+                      >
+                        <RotateCcw size={12} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {onSubtitleSizeChange && (
+                <div className="subtitle-tool-row">
+                  <span className="subtitle-tool-label">{p.subtitlesSize}</span>
+                  <div className="subtitle-size-group">
+                    {(
+                      [
+                        ['sm', p.subtitlesSizeSm],
+                        ['md', p.subtitlesSizeMd],
+                        ['lg', p.subtitlesSizeLg],
+                        ['xl', p.subtitlesSizeXl],
+                      ] as const
+                    ).map(([sizeKey, sizeLabel]) => (
+                      <button
+                        key={sizeKey}
+                        type="button"
+                        className={`subtitle-size-btn ${subtitleSize === sizeKey ? 'selected' : ''}`}
+                        onClick={() => onSubtitleSizeChange(sizeKey)}
+                      >
+                        {sizeLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

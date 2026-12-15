@@ -1,21 +1,51 @@
-// Full and mini-mode audio player with FLIP vinyl transition and WebAudio visualizer canvas
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
+// Pro full & mini-mode audio stage with FLIP vinyl motion, ambient art backdrop, 10-band EQ, 200% boost, and peak-hold 60fps spectrum.
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PlayerControls } from './PlayerControls'
 import { PlayerHeader } from './PlayerHeader'
-import { Play, Pause, Maximize, Volume2, VolumeX, X } from 'lucide-react'
+import { MediaInfoOverlay } from './MediaInfoOverlay'
+import { Play, Pause, Maximize, Volume2, VolumeX, X, RefreshCw, ExternalLink } from 'lucide-react'
+import type { PlaybackMode, PlayerMediaInfo } from '../../../../Shared/types'
+import type { EqualizerState } from './audioEqualizer'
+import type { AbLoopRange } from './PlayerSettingsMenu'
+import { formatBitrate, type RepeatMode } from './playerUtils'
 import { useLang } from '../../stores/useSettingsStore'
 import { translations } from '../../translations'
 
 interface AudioViewProps {
+  sessionId: string
+  filePath: string
   fileUrl: string
   title: string
+  mediaInfo?: PlayerMediaInfo | null
+  playbackMode: PlaybackMode
+  streamStartOffset: number
   isPlaying: boolean
   duration: number
   volume: number
+  maxVolume: number
   isMuted: boolean
   playbackSpeed: number
   showSettings: boolean
   showControls: boolean
+  equalizer: EqualizerState
+  onEqualizerChange: (next: EqualizerState) => void
+  equalizerDisabled: boolean
+  abLoop: AbLoopRange
+  onSetLoopA: () => void
+  onSetLoopB: () => void
+  onClearLoop: () => void
+  repeatMode: RepeatMode
+  onCycleRepeat: () => void
+  hasPrevTrack: boolean
+  hasNextTrack: boolean
+  onPrevTrack: () => void
+  onNextTrack: () => void
+  onSkipBy: (deltaSeconds: number) => void
+  onWheelVolume: (deltaY: number) => void
+  onPlaybackError: (code: number | undefined) => boolean
+  onRetryTranscode: () => void
+  onOpenExternal: () => void
+  osdMessage: string | null
   audioRef: React.RefObject<HTMLAudioElement>
   mediaRef: React.RefObject<HTMLVideoElement | HTMLAudioElement | null>
   canvasRef: React.RefObject<HTMLCanvasElement>
@@ -25,6 +55,7 @@ interface AudioViewProps {
   toggleMute: () => void
   onSpeedChange: (speed: number) => void
   toggleSettings: () => void
+  onCloseSettings: () => void
   onTimeUpdate: () => void
   onLoadedMetadata: () => void
   onEnded: () => void
@@ -40,15 +71,40 @@ interface AudioViewProps {
 }
 
 export function AudioPlayerView({
+  sessionId,
+  filePath,
   fileUrl,
   title,
+  mediaInfo,
+  playbackMode,
+  streamStartOffset,
   isPlaying,
   duration,
   volume,
+  maxVolume,
   isMuted,
   playbackSpeed,
   showSettings,
   showControls,
+  equalizer,
+  onEqualizerChange,
+  equalizerDisabled,
+  abLoop,
+  onSetLoopA,
+  onSetLoopB,
+  onClearLoop,
+  repeatMode,
+  onCycleRepeat,
+  hasPrevTrack,
+  hasNextTrack,
+  onPrevTrack,
+  onNextTrack,
+  onSkipBy,
+  onWheelVolume,
+  onPlaybackError,
+  onRetryTranscode,
+  onOpenExternal,
+  osdMessage,
   audioRef,
   mediaRef,
   canvasRef,
@@ -58,6 +114,7 @@ export function AudioPlayerView({
   toggleMute,
   onSpeedChange,
   toggleSettings,
+  onCloseSettings,
   onTimeUpdate,
   onLoadedMetadata,
   onEnded,
@@ -71,8 +128,10 @@ export function AudioPlayerView({
   artworkControl,
   coverImage,
 }: AudioViewProps) {
-  const [hasError, setHasError] = React.useState(false)
+  const [hasError, setHasError] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
+  const [showMediaInfo, setShowMediaInfo] = useState(false)
+  const [extraMenuOpen, setExtraMenuOpen] = useState(false)
   const lang = useLang()
   const labels = translations[lang].player
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -80,6 +139,11 @@ export function AudioPlayerView({
   const previousRecord = useRef<DOMRect | null>(null)
   const animations = useRef<Animation[]>([])
   const closingRef = useRef(false)
+
+  useEffect(() => {
+    setHasError(false)
+  }, [fileUrl])
+
   const cancelAnimations = useCallback(() => {
     animations.current.forEach(animation => animation.cancel())
     animations.current = []
@@ -154,15 +218,44 @@ export function AudioPlayerView({
     void animation.finished.then(onClose).catch(() => {})
   }
 
+  const primaryAudio = mediaInfo?.audioTracks?.[0]
+  const ext = filePath.split('.').pop()?.toUpperCase() || ''
+  const audioMetaPill = [
+    primaryAudio?.codec?.toUpperCase() || ext,
+    formatBitrate(primaryAudio?.bitrate ?? mediaInfo?.bitrate),
+    primaryAudio?.sampleRate ? `${(primaryAudio.sampleRate / 1000).toFixed(1)} kHz` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const infoAction = (
+    <MediaInfoOverlay
+      sessionId={sessionId}
+      title={title}
+      filePath={filePath}
+      mediaType="audio"
+      mediaInfo={mediaInfo}
+      playbackMode={playbackMode}
+      showOverlay={showMediaInfo}
+      toggleOverlay={() => setShowMediaInfo(v => !v)}
+      closeOverlay={() => setShowMediaInfo(false)}
+    />
+  )
+
+  const footerVisible = showControls || extraMenuOpen || showSettings
+
   return (
     <div
       ref={wrapperRef}
       className={`audio-view-wrapper ${isMiniMode ? 'mini-mode' : 'fullscreen-mode'} ${isClosing ? 'is-closing' : ''}`}
+      onWheel={e => {
+        if (!isMiniMode) onWheelVolume(e.deltaY)
+      }}
     >
       <audio
         ref={audioRef}
         src={fileUrl || undefined}
-        preload="metadata"
+        preload={playbackMode === 'direct' ? 'metadata' : 'auto'}
         onTimeUpdate={onTimeUpdate}
         onLoadedMetadata={() => {
           setHasError(false)
@@ -174,25 +267,40 @@ export function AudioPlayerView({
           onPlay()
         }}
         onPause={onPause}
-        onError={() => setHasError(true)}
+        onError={e => {
+          if (!fileUrl) return
+          const code = e.currentTarget.error?.code
+          const escalated = onPlaybackError(code)
+          if (!escalated) setHasError(true)
+        }}
         crossOrigin="anonymous"
       />
 
-      <PlayerHeader title={title} visible={showControls} onClose={onClose} />
+      <PlayerHeader
+        title={title}
+        visible={showControls || showMediaInfo}
+        onClose={onClose}
+        actions={infoAction}
+      />
 
       <div className={`audio-player-body theme-${currentTheme}`}>
-        <div className={`audio-ambient-bg ${isPlaying ? 'active' : ''}`} />
-        {hasError ? (
+        {coverImage && (
           <div
-            style={{
-              color: '#f87171',
-              zIndex: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              alignItems: 'center',
-            }}
-          >
+            className="audio-cover-ambient"
+            style={{ backgroundImage: `url(${coverImage})` }}
+            aria-hidden="true"
+          />
+        )}
+        <div className={`audio-ambient-bg ${isPlaying ? 'active' : ''}`} />
+
+        {osdMessage && !isMiniMode && (
+          <div className="player-osd-pill" role="status" aria-live="polite">
+            {osdMessage}
+          </div>
+        )}
+
+        {hasError ? (
+          <div className="player-error-card" role="alert">
             <svg
               width="36"
               height="36"
@@ -205,12 +313,40 @@ export function AudioPlayerView({
               <line x1="12" y1="8" x2="12" y2="12" />
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
-            <span style={{ fontSize: '15px', fontWeight: 600 }}>Unable to play audio file</span>
+            <span className="player-error-title">{labels.audioErrorTitle}</span>
+            <span className="player-error-desc">{labels.audioErrorDesc}</span>
+            <div className="player-error-actions">
+              {playbackMode !== 'transcode' && (
+                <button
+                  type="button"
+                  className="player-error-btn primary"
+                  onClick={e => {
+                    e.stopPropagation()
+                    setHasError(false)
+                    onRetryTranscode()
+                  }}
+                >
+                  <RefreshCw size={15} />
+                  <span>{labels.retryTranscode}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="player-error-btn"
+                onClick={e => {
+                  e.stopPropagation()
+                  onOpenExternal()
+                }}
+              >
+                <ExternalLink size={15} />
+                <span>{labels.openExternal}</span>
+              </button>
+            </div>
           </div>
         ) : (
           <div className="audio-center-stage">
             <div ref={recordRef} className="audio-record-motion">
-              <div className="vinyl-record">
+              <div className={`vinyl-record ${isPlaying ? 'is-spinning' : ''}`}>
                 {coverImage && <img className="audio-cover-image" src={coverImage} alt="" />}
                 <div className="vinyl-groove vinyl-groove-1" />
                 <div className="vinyl-groove vinyl-groove-2" />
@@ -219,12 +355,28 @@ export function AudioPlayerView({
                 <div className="vinyl-label" />
               </div>
             </div>
+            {!isMiniMode && (
+              <div className="audio-stage-meta">
+                {title && (
+                  <h3 className="audio-stage-title" dir="auto" title={title}>
+                    {title}
+                  </h3>
+                )}
+                {audioMetaPill && (
+                  <span className="audio-quality-pill" dir="ltr">
+                    {audioMetaPill}
+                    {equalizer.enabled ? ' · EQ' : ''}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
 
       <div className="mini-player-controls" dir="ltr" role="group" aria-label={labels.mini}>
         <button
+          type="button"
           className="mini-control-btn mini-play"
           disabled={isClosing}
           onClick={e => {
@@ -238,6 +390,7 @@ export function AudioPlayerView({
         </button>
         <div className="mini-volume-group">
           <button
+            type="button"
             className="mini-control-btn mini-mute"
             disabled={isClosing}
             onClick={toggleMute}
@@ -251,7 +404,7 @@ export function AudioPlayerView({
             className="mini-volume-slider"
             type="range"
             min={0}
-            max={1}
+            max={maxVolume}
             step={0.01}
             value={isMuted ? 0 : volume}
             disabled={isClosing}
@@ -259,10 +412,15 @@ export function AudioPlayerView({
             aria-label={labels.volume}
             aria-valuetext={`${Math.round((isMuted ? 0 : volume) * 100)}%`}
             title={`${labels.volume}: ${Math.round((isMuted ? 0 : volume) * 100)}%`}
-            style={{ '--volume': `${(isMuted ? 0 : volume) * 100}%` } as React.CSSProperties}
+            style={
+              {
+                '--volume': `${Math.min(100, ((isMuted ? 0 : volume) / maxVolume) * 100)}%`,
+              } as React.CSSProperties
+            }
           />
         </div>
         <button
+          type="button"
           className="mini-control-btn mini-expand"
           disabled={isClosing}
           onClick={e => {
@@ -275,6 +433,7 @@ export function AudioPlayerView({
           <Maximize size={20} />
         </button>
         <button
+          type="button"
           className="mini-control-btn close"
           disabled={isClosing}
           onClick={e => {
@@ -289,14 +448,14 @@ export function AudioPlayerView({
       </div>
 
       <div className="audio-visualizer-strip">
-        <canvas ref={canvasRef} className="audio-visualizer" width={800} height={80} />
+        <canvas ref={canvasRef} className="audio-visualizer" width={800} height={84} />
       </div>
 
       <div
         className="player-footer"
         style={{
-          opacity: showControls ? 1 : 0,
-          pointerEvents: showControls ? 'auto' : 'none',
+          opacity: footerVisible ? 1 : 0,
+          pointerEvents: footerVisible ? 'auto' : 'none',
         }}
         onClick={e => e.stopPropagation()}
       >
@@ -306,16 +465,36 @@ export function AudioPlayerView({
           mediaType="audio"
           isPlaying={isPlaying}
           duration={duration}
+          streamStartOffset={streamStartOffset}
           volume={volume}
+          maxVolume={maxVolume}
           isMuted={isMuted}
           playbackSpeed={playbackSpeed}
           showSettings={showSettings}
+          equalizer={equalizer}
+          onEqualizerChange={onEqualizerChange}
+          equalizerDisabled={equalizerDisabled}
+          abLoop={abLoop}
+          onSetLoopA={onSetLoopA}
+          onSetLoopB={onSetLoopB}
+          onClearLoop={onClearLoop}
+          chapters={mediaInfo?.chapters}
+          repeatMode={repeatMode}
+          onCycleRepeat={onCycleRepeat}
+          hasPrevTrack={hasPrevTrack}
+          hasNextTrack={hasNextTrack}
+          onPrevTrack={onPrevTrack}
+          onNextTrack={onNextTrack}
+          onSkipBy={onSkipBy}
+          onOpenExternal={onOpenExternal}
+          onMenuOpenChange={setExtraMenuOpen}
           togglePlay={togglePlay}
           onSeek={onSeek}
           onVolumeChange={onVolumeChange}
           toggleMute={toggleMute}
           onSpeedChange={onSpeedChange}
           toggleSettings={toggleSettings}
+          onCloseSettings={onCloseSettings}
           togglePiP={changeMode}
           currentTheme={currentTheme}
           onToggleTheme={toggleTheme}

@@ -1,28 +1,82 @@
-// Owned subprocesses and bounded pipe draining for engines that can spawn descendants.
+// Owned subprocesses, non-blocking Windows supervisor launching, and bounded pipe draining.
 import {
   spawn,
+  type ChildProcess,
   type ChildProcessWithoutNullStreams,
+  type SpawnOptions,
   type SpawnOptionsWithoutStdio,
 } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { Worker } from 'node:worker_threads'
 import { app } from 'electron'
 import { killProcessTree } from './utils'
 
-export function spawnOwnedProcess(
-  binary: string,
-  args: string[],
-  options: SpawnOptionsWithoutStdio = {},
-): ChildProcessWithoutNullStreams {
-  if (process.platform !== 'win32') return spawn(binary, args, { ...options, detached: true })
-  if ([binary, ...args].some(value => value.includes('\0'))) {
-    throw new TypeError('Process arguments must not contain null bytes')
-  }
-  const helper = app?.isPackaged
+export function getProcessSupervisorPath(): string {
+  return app?.isPackaged
     ? path.join(process.resourcesPath, 'native', 'cortex-process-supervisor.exe')
     : path.join(
         app?.getAppPath?.() ?? process.env.APP_ROOT ?? process.cwd(),
         'native/process-supervisor/build/Release/cortex-process-supervisor.exe',
       )
+}
+
+let supervisorWarmPromise: Promise<void> | null = null
+
+// Pre-warm Windows Defender's scan cache for the tiny supervisor binary on a background worker thread
+// so even the very first CreateProcessW call never stalls the Electron main UI thread.
+export function warmProcessSupervisor(): Promise<void> {
+  if (process.platform !== 'win32') return Promise.resolve()
+  if (supervisorWarmPromise) return supervisorWarmPromise
+  const helper = getProcessSupervisorPath()
+  if (!existsSync(helper)) return Promise.resolve()
+  supervisorWarmPromise = new Promise<void>(resolve => {
+    try {
+      const worker = new Worker(
+        `
+        const { workerData, parentPort } = require('node:worker_threads');
+        const { execFile } = require('node:child_process');
+        execFile(workerData.helper, [], { windowsHide: true, timeout: 8000 }, () => {
+          parentPort.postMessage('done');
+        });
+        `,
+        { eval: true, workerData: { helper } },
+      )
+      worker.unref()
+      const finish = () => {
+        worker.removeAllListeners()
+        resolve()
+      }
+      worker.once('message', finish)
+      worker.once('error', finish)
+      worker.once('exit', finish)
+    } catch {
+      resolve()
+    }
+  })
+  return supervisorWarmPromise
+}
+
+export function spawnOwnedProcess(
+  binary: string,
+  args: string[],
+  options?: SpawnOptionsWithoutStdio,
+): ChildProcessWithoutNullStreams
+export function spawnOwnedProcess(
+  binary: string,
+  args: string[],
+  options: SpawnOptions,
+): ChildProcess
+export function spawnOwnedProcess(
+  binary: string,
+  args: string[],
+  options: SpawnOptions = {},
+): ChildProcess {
+  if (process.platform !== 'win32') return spawn(binary, args, { ...options, detached: true })
+  if ([binary, ...args].some(value => value.includes('\0'))) {
+    throw new TypeError('Process arguments must not contain null bytes')
+  }
+  const helper = getProcessSupervisorPath()
   return spawn(helper, [binary, ...args], {
     ...options,
     windowsHide: true,

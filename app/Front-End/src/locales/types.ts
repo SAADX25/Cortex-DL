@@ -541,15 +541,27 @@ export interface Translations {
     mute: string
     unmute: string
     volume: string
+    volumeBoost: string
     expand: string
     close: string
     mini: string
     infoTitle: string
+    infoAudioTitle: string
     infoFormat: string
     infoResolution: string
+    infoVideoCodec: string
+    infoAudioCodec: string
+    infoBitrate: string
+    infoFileSize: string
+    infoPlaybackMode: string
+    infoColorSpace: string
     infoLoading: string
     infoUnavailable: string
     infoClose: string
+    modeDirect: string
+    modeRemux: string
+    modeTranscode: string
+    modeGpuTranscode: string
     floatingActive: string
     returnPlayer: string
     floatingWithSubtitles: string
@@ -560,6 +572,66 @@ export interface Translations {
     subtitlesTitle: string
     subtitlesOff: string
     subtitlesStatusOff: string
+    subtitlesLoadExternal: string
+    subtitlesDelay: string
+    subtitlesSize: string
+    subtitlesSizeSm: string
+    subtitlesSizeMd: string
+    subtitlesSizeLg: string
+    subtitlesSizeXl: string
+    audioTracksTitle: string
+    settingsTitle: string
+    speedTitle: string
+    aspectTitle: string
+    aspectContain: string
+    aspectCover: string
+    aspectFill: string
+    abLoopTitle: string
+    abLoopSetA: string
+    abLoopSetB: string
+    abLoopClear: string
+    chaptersTitle: string
+    equalizerTitle: string
+    equalizerEnable: string
+    equalizerPreamp: string
+    equalizerReset: string
+    equalizerPresets: Record<
+      | 'flat'
+      | 'rock'
+      | 'pop'
+      | 'bass'
+      | 'vocal'
+      | 'classical'
+      | 'jazz'
+      | 'cinema'
+      | 'headphones'
+      | 'electronic',
+      string
+    >
+    previousTrack: string
+    nextTrack: string
+    skipBackward: string
+    skipForward: string
+    repeatOff: string
+    repeatOne: string
+    repeatAll: string
+    fullscreen: string
+    exitFullscreen: string
+    screenshot: string
+    screenshotSaved: string
+    screenshotFailed: string
+    frameStep: string
+    dragToMove: string
+    themeLabel: string
+    videoErrorTitle: string
+    videoErrorDesc: string
+    audioErrorTitle: string
+    audioErrorDesc: string
+    retryTranscode: string
+    openExternal: string
+    preparingStream: string
+    resumedAt: string
+    queuePosition: string
   }
 
   subtitles: {

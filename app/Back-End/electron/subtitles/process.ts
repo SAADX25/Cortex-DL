@@ -1,5 +1,6 @@
 // Abortable child-process runner for local subtitle binaries with process-tree cleanup and redacted error tails.
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawnOwnedProcess } from '../processTree'
 import { killProcessTree } from '../utils'
 import path from 'node:path'
 
@@ -13,11 +14,10 @@ export class SubtitleProcesses {
     libraryDirectory?: string,
   ): { child: ChildProcessWithoutNullStreams; settled: Promise<void> } {
     this.signal.throwIfAborted()
-    const child = spawn(binary, args, {
+    const child = spawnOwnedProcess(binary, args, {
       windowsHide: true,
       cwd: path.dirname(binary),
       detached: process.platform !== 'win32',
-      stdio: 'pipe',
       env: libraryDirectory
         ? { ...process.env, PATH: libraryDirectory + path.delimiter + (process.env.PATH ?? '') }
         : process.env,

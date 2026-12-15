@@ -288,4 +288,63 @@ suite('Performance and responsiveness invariants', test => {
     assert.doesNotThrow(() => lowerProcessPriority(child))
     await new Promise(resolve => child.once('close', resolve))
   })
+
+  test('heavy media and engine modules route subprocess launches through spawnOwnedProcess', () => {
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const files = [
+      'Back-End/electron/services/mediaService.ts',
+      'Back-End/electron/mediaServer.ts',
+      'Back-End/electron/services/playbackEngine.ts',
+      'Back-End/electron/ipc/mediaHandlers.ts',
+      'Back-End/electron/services/thumbnailService.ts',
+      'Back-End/electron/services/artworkService.ts',
+      'Back-End/electron/subtitles/process.ts',
+    ]
+    for (const rel of files) {
+      const source = fs.readFileSync(path.join(process.cwd(), rel), 'utf8')
+      assert.match(source, /\bspawnOwnedProcess\(/, `${rel} must use spawnOwnedProcess`)
+      assert.doesNotMatch(
+        source,
+        /\bimport\s*\{[^}]*\bspawn\b[^}]*\}\s*from\s*['"]node:child_process['"]/,
+        `${rel} must not call raw child_process.spawn directly on the Electron main thread`,
+      )
+    }
+  })
+
+  test(
+    'warmProcessSupervisor + spawnOwnedProcess launches bundled ffmpeg/ffprobe without blocking the main thread',
+    { skip: process.platform !== 'win32', timeout: 20000 },
+    async () => {
+      const fs = require('node:fs')
+      const path = require('node:path')
+      const { performance } = require('node:perf_hooks')
+      const ffmpeg = path.join(process.cwd(), 'engine-baseline', 'ffmpeg.exe')
+      const ffprobe = path.join(process.cwd(), 'engine-baseline', 'ffprobe.exe')
+      if (!fs.existsSync(ffmpeg) || !fs.existsSync(ffprobe)) return
+
+      const {
+        warmProcessSupervisor,
+        spawnOwnedProcess,
+      } = require('../Back-End/electron/processTree.ts')
+
+      await warmProcessSupervisor()
+
+      for (const binary of [ffprobe, ffmpeg]) {
+        const started = performance.now()
+        const child = spawnOwnedProcess(binary, ['-version'], {
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        })
+        const syncBlockMs = performance.now() - started
+        child.stdout?.resume()
+        const code = await new Promise(resolve => child.once('close', c => resolve(c ?? 1)))
+        assert.equal(code, 0, `${path.basename(binary)} should exit cleanly`)
+        assert.ok(
+          syncBlockMs < 200,
+          `${path.basename(binary)} spawn blocked main thread for ${syncBlockMs.toFixed(1)}ms (expected < 200ms)`,
+        )
+      }
+    },
+  )
 })

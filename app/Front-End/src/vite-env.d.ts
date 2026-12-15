@@ -242,6 +242,15 @@ declare global {
       onCloseMediaPlayer: (callback: () => void) => () => void
       fetchThumbnail: (url: string) => Promise<string>
       getMediaFps: (filePath: string, session: string) => Promise<number | null>
+      probePlayerMedia?: (
+        filePath: string,
+        session: string,
+        clientCaps?: import('../../Shared/types').PlayerClientCapabilities,
+      ) => Promise<import('../../Shared/types').PlayerMediaInfo | null>
+      selectExternalSubtitle?: (
+        session: string,
+      ) => Promise<import('../../Shared/types').PlayerSubtitleTrack | null>
+      savePlayerScreenshot?: (pngDataUrl: string, suggestedName: string) => Promise<string>
       getDirectStreamUrl: (url: string, previewSession?: string) => Promise<string>
       getTrimPreviewStreams: (
         url: string,

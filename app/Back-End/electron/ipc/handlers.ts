@@ -37,6 +37,7 @@ export interface IpcDependencies {
   getMediaPort: () => number
   getMediaToken: () => string
   closeMediaSession: (session: string) => Promise<void>
+  allowExternalSubtitle?: (session: string, resolvedPath: string) => void
   getMediaRequestStats: () => {
     streams: number
     ffmpegProcesses: number
@@ -54,7 +55,7 @@ const ALLOWED_TARGET_FORMATS = new Set<string>([...VIDEO_FORMATS, ...AUDIO_FORMA
 const ALLOWED_ENGINES = new Set(['auto', 'direct', 'ffmpeg', 'ytdlp'])
 const ALLOWED_TRIM_MODES = new Set(['fast', 'exact'])
 const ALLOWED_OPEN_FILE_EXT =
-  /\.(?:mp4|mkv|webm|avi|mov|ogv|m4v|gif|mp3|m4a|aac|opus|flac|wav|ogg|wma|srt|vtt|txt)$/i
+  /\.(?:mp4|mkv|webm|avi|mov|ogv|m4v|flv|ts|m2ts|mts|wmv|3gp|mpg|mpeg|vob|mxf|gif|mp3|m4a|aac|opus|flac|wav|ogg|wma|aiff|aif|alac|ape|wv|mka|ac3|dts|amr|srt|vtt|ass|ssa|txt|png)$/i
 
 function isUncOrDevicePath(value: string): boolean {
   return /^\\\\/.test(value) || /^\/\//.test(value)

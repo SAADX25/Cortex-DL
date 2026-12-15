@@ -110,13 +110,13 @@ export function validateIpcArguments(channel: string, args: unknown[]): void {
     (args.length !== 1 || typeof first !== 'string' || first.length > 128)
   )
     throw new Error('Invalid analysis arguments')
-  const paths = ['open-folder', 'open-file', 'get-media-fps', 'get-subtitles']
+  const paths = ['open-folder', 'open-file', 'get-media-fps', 'get-subtitles', 'probe-player-media']
   if (paths.some(name => channel === `cortexdl:${name}`)) {
     if (isUnsafePath(first)) throw new Error('Invalid file path')
     // Allowlist media/text extensions so open-file can never launch executables or scripts.
     if (
       channel.endsWith('open-file') &&
-      !/\.(?:mp4|mkv|webm|avi|mov|ogv|m4v|gif|mp3|m4a|aac|opus|flac|wav|ogg|wma|srt|vtt|txt)$/i.test(
+      !/\.(?:mp4|mkv|webm|avi|mov|ogv|m4v|flv|ts|m2ts|mts|wmv|3gp|mpg|mpeg|vob|mxf|gif|mp3|m4a|aac|opus|flac|wav|ogg|wma|aiff|aif|alac|ape|wv|mka|ac3|dts|amr|srt|vtt|ass|ssa|txt|png)$/i.test(
         first as string,
       )
     )
@@ -126,6 +126,32 @@ export function validateIpcArguments(channel: string, args: unknown[]): void {
       (args.length !== 2 || typeof args[1] !== 'string' || !SESSION_ID_RE.test(args[1]))
     )
       throw new Error('Invalid media session')
+    if (channel === 'cortexdl:probe-player-media') {
+      if (
+        args.length < 2 ||
+        args.length > 3 ||
+        typeof args[1] !== 'string' ||
+        !SESSION_ID_RE.test(args[1]) ||
+        (args[2] !== undefined && (typeof args[2] !== 'object' || args[2] === null))
+      )
+        throw new Error('Invalid media probe arguments')
+    }
+  }
+  if (
+    channel === 'cortexdl:select-external-subtitle' &&
+    (args.length !== 1 || typeof first !== 'string' || !SESSION_ID_RE.test(first))
+  )
+    throw new Error('Invalid media session')
+  if (channel === 'cortexdl:save-player-screenshot') {
+    if (
+      args.length !== 2 ||
+      typeof first !== 'string' ||
+      !first.startsWith('data:image/png;base64,') ||
+      first.length > 28 * 1024 * 1024 ||
+      typeof args[1] !== 'string' ||
+      args[1].length > 200
+    )
+      throw new Error('Invalid screenshot payload')
   }
   if (
     channel === 'cortexdl:close-media-session' &&
