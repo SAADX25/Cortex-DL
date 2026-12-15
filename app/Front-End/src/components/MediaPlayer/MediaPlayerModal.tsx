@@ -1118,8 +1118,12 @@ export default function MediaPlayerModal({
 
             {mediaType === 'audio' && (
               <AudioPlayerView
+                mediaEndpoint={mediaEndpoint}
                 sessionId={sessionIdRef.current}
                 filePath={filePath}
+                subtitlePreview={subtitlePreview}
+                subtitleDelay={subtitleDelay}
+                onSubtitleDelayChange={setSubtitleDelay}
                 artworkControl={artworkControl}
                 coverImage={coverImage}
                 fileUrl={fileUrl}

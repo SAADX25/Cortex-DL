@@ -14,6 +14,7 @@ import { isLibraryMediaPath } from './ipc/mediaLibraryIpc'
 import { getBinaryPath } from './paths'
 import { spawnOwnedProcess } from './processTree'
 import { MediaRequestRegistry, parseMediaRange } from './services/mediaService'
+import { parseLrcToCues, serializeSubtitles } from '../../Shared/subtitleCues'
 import {
   buildLivePlaybackFfmpegArgs,
   detectVideoHwEncoder,
@@ -71,9 +72,10 @@ const MIME_TYPES: Record<string, string> = {
   '.srt': 'text/plain',
   '.ass': 'text/plain',
   '.ssa': 'text/plain',
+  '.lrc': 'text/plain',
 }
 
-const STANDALONE_SUBTITLE_EXTS = new Set(['.srt', '.ass', '.ssa', '.vtt'])
+const STANDALONE_SUBTITLE_EXTS = new Set(['.srt', '.ass', '.ssa', '.vtt', '.lrc'])
 
 function isUnderRoot(target: string, root: string): boolean {
   const rel = path.relative(root, target)
@@ -234,6 +236,59 @@ export function createMediaStreamingServer(
   ): boolean =>
     req.destroyed || res.destroyed || res.writableEnded || requests.isClosed(playerSession)
 
+  const convertLrcFileToVtt = async (filePath: string): Promise<string> => {
+    const raw = await fsPromises.readFile(filePath, 'utf8')
+    const normalized = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+    // Detect bilingual dual-timestamp LRC lines (e.g. [00:10.00]Original\n[00:10.00]Translation).
+    const tagRe = /^\[(\d{1,3}:\d{2}(?:[.:]\d{1,3})?)\](.*)$/
+    const grouped = new Map<string, string[]>()
+    for (const line of normalized.split('\n')) {
+      const m = tagRe.exec(line.trim())
+      if (!m) continue
+      const text = m[2].trim()
+      if (!text) continue
+      const arr = grouped.get(m[1]) ?? []
+      arr.push(text)
+      grouped.set(m[1], arr)
+    }
+    const hasPaired = Array.from(grouped.values()).some(lines => lines.length === 2)
+    if (!hasPaired) {
+      const parsed = parseLrcToCues(normalized)
+      return serializeSubtitles(parsed.cues, parsed.duration, 'vtt')
+    }
+    // Re-parse primary timestamps while preserving bilingual line pairs cleanly.
+    const primaryLines: string[] = []
+    const secondaryByIndex: (string | undefined)[] = []
+    const seenTs = new Set<string>()
+    for (const line of normalized.split('\n')) {
+      const m = tagRe.exec(line.trim())
+      if (!m) {
+        if (/^\[offset:/i.test(line.trim())) primaryLines.push(line)
+        continue
+      }
+      if (!m[2].trim()) {
+        primaryLines.push(line)
+        continue
+      }
+      if (seenTs.has(m[1])) continue
+      seenTs.add(m[1])
+      const pair = grouped.get(m[1]) ?? []
+      if (pair.length === 2) {
+        primaryLines.push(`[${m[1]}]${pair[1]}`)
+        secondaryByIndex.push(pair[0])
+      } else {
+        primaryLines.push(`[${m[1]}]${pair[0]}`)
+        secondaryByIndex.push(undefined)
+      }
+    }
+    const parsed = parseLrcToCues(primaryLines.join('\n'))
+    const bilingualCues = parsed.cues.map((cue, i) => ({
+      ...cue,
+      original: secondaryByIndex[i] ?? cue.text,
+    }))
+    return serializeSubtitles(bilingualCues, parsed.duration, 'vtt', { bilingual: true })
+  }
+
   const streamEmbeddedSubtitle = async (
     req: http.IncomingMessage,
     res: http.ServerResponse,
@@ -242,6 +297,29 @@ export function createMediaStreamingServer(
     corsOrigin: string,
     playerSession: string | null,
   ): Promise<void> => {
+    const subExt = path.extname(filePath).toLowerCase()
+    if (subExt === '.lrc' || subExt === '.vtt') {
+      res.writeHead(200, {
+        'Content-Type': 'text/vtt; charset=utf-8',
+        'Access-Control-Allow-Origin': corsOrigin,
+      })
+      if (req.method === 'HEAD') {
+        res.end()
+        return
+      }
+      try {
+        const body =
+          subExt === '.lrc'
+            ? await convertLrcFileToVtt(filePath)
+            : await fsPromises.readFile(filePath, 'utf8')
+        if (!isRequestClosed(req, res, playerSession)) res.end(body)
+      } catch (err) {
+        log.warn('[MediaServer] Failed to serve standalone subtitle:', err)
+        if (!res.writableEnded) res.end('WEBVTT\n\n')
+      }
+      return
+    }
+
     await ensureEnginesReady(['ffmpeg'])
     if (isRequestClosed(req, res, playerSession)) return
 

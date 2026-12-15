@@ -237,8 +237,7 @@ export function PlayerControls({
   const volSliderFill = Math.min(100, (effectiveVol / maxVolume) * 100)
   const isBoosted = !isMuted && volume > 1.005
   const showSubtitleControl =
-    mediaType === 'video' &&
-    onSubtitleChange &&
+    Boolean(onSubtitleChange) &&
     ((subtitles && subtitles.length > 0) || Boolean(onLoadExternalSubtitle))
 
   const repeatTitle =
@@ -476,7 +475,7 @@ export function PlayerControls({
 
           {artworkControl}
 
-          {showSubtitleControl && (
+          {showSubtitleControl && onSubtitleChange && (
             <SubtitleMenu
               tracks={subtitles ?? []}
               active={activeSubtitle ?? -1}

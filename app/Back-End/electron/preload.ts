@@ -369,6 +369,11 @@ contextBridge.exposeInMainWorld('cortexDl', {
   ) => invokeRendererSafe<string>('cortexdl:subtitles:install', speech, translation, compute),
   startLocalSubtitles: (request: import('../../Shared/localSubtitles').SubtitleRequest) =>
     invokeRendererSafe<string>('cortexdl:subtitles:start', request),
+  startSmartSubtitles: (request: import('../../Shared/localSubtitles').SmartSubtitleRequest) =>
+    invokeRendererSafe<string>('cortexdl:subtitles:start-smart', request),
+  retranslateSubtitles: (
+    request: import('../../Shared/localSubtitles').SubtitleRetranslateRequest,
+  ) => invokeRendererSafe<string>('cortexdl:subtitles:retranslate', request),
   cancelLocalSubtitles: (id: string) => invokeRendererSafe<void>('cortexdl:subtitles:cancel', id),
   clearLocalSubtitles: (id: string) =>
     invokeRendererSafe<import('../../Shared/localSubtitles').SubtitleState>(
@@ -378,8 +383,13 @@ contextBridge.exposeInMainWorld('cortexDl', {
   exportLocalSubtitles: (
     id: string,
     cues: import('../../Shared/localSubtitles').SubtitleCue[],
-    format: 'srt' | 'vtt',
-  ) => invokeRendererSafe<string | null>('cortexdl:subtitles:export', id, cues, format),
-  embedLocalSubtitles: (id: string, cues: import('../../Shared/localSubtitles').SubtitleCue[]) =>
-    invokeRendererSafe<string | null>('cortexdl:subtitles:embed', id, cues),
+    format: import('../../Shared/localSubtitles').SubtitleExportFormat,
+    bilingual?: boolean,
+  ) => invokeRendererSafe<string | null>('cortexdl:subtitles:export', id, cues, format, bilingual),
+  embedLocalSubtitles: (
+    id: string,
+    cues: import('../../Shared/localSubtitles').SubtitleCue[],
+    format?: import('../../Shared/localSubtitles').SubtitleEmbedFormat,
+    bilingual?: boolean,
+  ) => invokeRendererSafe<string | null>('cortexdl:subtitles:embed', id, cues, format, bilingual),
 })

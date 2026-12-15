@@ -290,6 +290,12 @@ declare global {
       startLocalSubtitles: (
         request: import('../../Shared/localSubtitles').SubtitleRequest,
       ) => Promise<string>
+      startSmartSubtitles?: (
+        request: import('../../Shared/localSubtitles').SmartSubtitleRequest,
+      ) => Promise<string>
+      retranslateSubtitles?: (
+        request: import('../../Shared/localSubtitles').SubtitleRetranslateRequest,
+      ) => Promise<string>
       cancelLocalSubtitles: (id: string) => Promise<void>
       clearLocalSubtitles: (
         id: string,
@@ -297,11 +303,14 @@ declare global {
       exportLocalSubtitles: (
         id: string,
         cues: import('../../Shared/localSubtitles').SubtitleCue[],
-        format: 'srt' | 'vtt',
+        format: import('../../Shared/localSubtitles').SubtitleExportFormat,
+        bilingual?: boolean,
       ) => Promise<string | null>
       embedLocalSubtitles: (
         id: string,
         cues: import('../../Shared/localSubtitles').SubtitleCue[],
+        format?: import('../../Shared/localSubtitles').SubtitleEmbedFormat,
+        bilingual?: boolean,
       ) => Promise<string | null>
 
       onUpdateStatus: (callback: (status: UpdateStatusData) => void) => () => void

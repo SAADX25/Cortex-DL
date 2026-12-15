@@ -1,7 +1,11 @@
 // IPC security gate restricting channels to the main window's main frame and validating arguments.
 import { ipcMain, type BrowserWindow } from 'electron'
 import path from 'node:path'
-import { validateSubtitleRequest } from '../../Shared/localSubtitles'
+import {
+  validateRetranslateRequest,
+  validateSmartSubtitleRequest,
+  validateSubtitleRequest,
+} from '../../Shared/localSubtitles'
 import { isValidCookieVaultPlatformId } from '../../Shared/cookieVault'
 
 const SESSION_ID_RE = /^[a-zA-Z0-9-]{1,80}$/
@@ -73,6 +77,8 @@ export function validateIpcArguments(channel: string, args: unknown[]): void {
     } else if (args.length !== 1) throw new Error('Invalid subtitle operation')
   }
   if (channel === 'cortexdl:subtitles:start') validateSubtitleRequest(first)
+  if (channel === 'cortexdl:subtitles:start-smart') validateSmartSubtitleRequest(first)
+  if (channel === 'cortexdl:subtitles:retranslate') validateRetranslateRequest(first)
   if (
     channel === 'cortexdl:subtitles:clear' &&
     (typeof first !== 'string' || !/^[\w-]{0,128}$/.test(first) || args.length !== 1)
@@ -80,7 +86,7 @@ export function validateIpcArguments(channel: string, args: unknown[]): void {
     throw new Error('Invalid subtitle session ID')
   if (
     channel === 'cortexdl:subtitles:install' &&
-    (!['accurate', 'fast'].includes(String(first)) ||
+    (!['accurate', 'fast', 'lite', 'mini'].includes(String(first)) ||
       (args[1] !== null && !['standard', 'quality'].includes(String(args[1]))) ||
       (args[2] !== undefined && !['auto', 'cpu'].includes(String(args[2]))))
   )
@@ -92,11 +98,22 @@ export function validateIpcArguments(channel: string, args: unknown[]): void {
     (typeof first !== 'string' || !/^[\w-]{1,128}$/.test(first))
   )
     throw new Error('Invalid subtitle operation ID')
-  if (channel === 'cortexdl:subtitles:embed' && (!Array.isArray(args[1]) || args[1].length > 50000))
+  if (
+    channel === 'cortexdl:subtitles:embed' &&
+    (!Array.isArray(args[1]) ||
+      args[1].length > 50000 ||
+      args.length > 4 ||
+      (args[2] !== undefined && !['mp4', 'mkv'].includes(String(args[2]))) ||
+      (args[3] !== undefined && typeof args[3] !== 'boolean'))
+  )
     throw new Error('Invalid subtitle embedding')
   if (
     channel === 'cortexdl:subtitles:export' &&
-    (!Array.isArray(args[1]) || args[1].length > 50000 || !['srt', 'vtt'].includes(String(args[2])))
+    (!Array.isArray(args[1]) ||
+      args[1].length > 50000 ||
+      !['srt', 'vtt', 'lrc'].includes(String(args[2])) ||
+      args.length > 4 ||
+      (args[3] !== undefined && typeof args[3] !== 'boolean'))
   )
     throw new Error('Invalid subtitle export')
   if (
@@ -116,7 +133,7 @@ export function validateIpcArguments(channel: string, args: unknown[]): void {
     // Allowlist media/text extensions so open-file can never launch executables or scripts.
     if (
       channel.endsWith('open-file') &&
-      !/\.(?:mp4|mkv|webm|avi|mov|ogv|m4v|flv|ts|m2ts|mts|wmv|3gp|mpg|mpeg|vob|mxf|gif|mp3|m4a|aac|opus|flac|wav|ogg|wma|aiff|aif|alac|ape|wv|mka|ac3|dts|amr|srt|vtt|ass|ssa|txt|png)$/i.test(
+      !/\.(?:mp4|mkv|webm|avi|mov|ogv|m4v|flv|ts|m2ts|mts|wmv|3gp|mpg|mpeg|vob|mxf|gif|mp3|m4a|aac|opus|flac|wav|ogg|wma|aiff|aif|alac|ape|wv|mka|ac3|dts|amr|srt|vtt|ass|ssa|lrc|txt|png)$/i.test(
         first as string,
       )
     )

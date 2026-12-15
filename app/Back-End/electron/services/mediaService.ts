@@ -73,7 +73,12 @@ export const AUDIO_SPECS: Record<AudioFormat, AudioSpec> = {
 }
 
 export type MediaProbe = {
-  format?: { format_name?: string; duration?: string; start_time?: string }
+  format?: {
+    format_name?: string
+    duration?: string
+    start_time?: string
+    tags?: Record<string, string>
+  }
   streams?: {
     codec_type?: string
     codec_name?: string
@@ -521,7 +526,7 @@ export async function probeMediaFile(
       '-probesize',
       '50000000',
       '-show_entries',
-      'format=format_name,duration,start_time:stream=codec_type,codec_name,duration,start_time,width,height,avg_frame_rate,r_frame_rate:stream_tags=language,title,handler_name:stream_disposition=attached_pic',
+      'format=format_name,duration,start_time:format_tags=title,artist,album,album_artist:stream=codec_type,codec_name,duration,start_time,width,height,avg_frame_rate,r_frame_rate:stream_tags=language,title,handler_name:stream_disposition=attached_pic',
       '-of',
       'json',
       filePath,

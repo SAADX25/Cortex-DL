@@ -1,10 +1,23 @@
 // Pro full & mini-mode audio stage with FLIP vinyl motion, ambient art backdrop, 10-band EQ, 200% boost, and peak-hold 60fps spectrum.
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlayerControls } from './PlayerControls'
 import { PlayerHeader } from './PlayerHeader'
 import { MediaInfoOverlay } from './MediaInfoOverlay'
-import { Play, Pause, Maximize, Volume2, VolumeX, X, RefreshCw, ExternalLink } from 'lucide-react'
-import type { PlaybackMode, PlayerMediaInfo } from '../../../../Shared/types'
+import {
+  Play,
+  Pause,
+  Maximize,
+  Volume2,
+  VolumeX,
+  X,
+  RefreshCw,
+  ExternalLink,
+  Captions,
+} from 'lucide-react'
+import type { PlaybackMode, PlayerMediaInfo, PlayerSubtitleTrack } from '../../../../Shared/types'
+import type { SubtitlePreview } from '../../../../Shared/localSubtitles'
+import { parseTimestampToSeconds } from '../../../../Shared/subtitleCues'
+import { buildMediaUrl, type MediaEndpoint } from '../../lib/mediaEndpoint'
 import type { EqualizerState } from './audioEqualizer'
 import type { AbLoopRange } from './PlayerSettingsMenu'
 import { formatBitrate, type RepeatMode } from './playerUtils'
@@ -12,6 +25,7 @@ import { useLang } from '../../stores/useSettingsStore'
 import { translations } from '../../translations'
 
 interface AudioViewProps {
+  mediaEndpoint?: MediaEndpoint | null
   sessionId: string
   filePath: string
   fileUrl: string
@@ -27,6 +41,8 @@ interface AudioViewProps {
   playbackSpeed: number
   showSettings: boolean
   showControls: boolean
+  subtitleDelay?: number
+  onSubtitleDelayChange?: (delay: number) => void
   equalizer: EqualizerState
   onEqualizerChange: (next: EqualizerState) => void
   equalizerDisabled: boolean
@@ -68,9 +84,150 @@ interface AudioViewProps {
   toggleTheme?: () => void
   artworkControl?: React.ReactNode
   coverImage?: string | null
+  subtitlePreview?: SubtitlePreview
+}
+
+type LyricLine = { start: number; end: number; text: string; subText?: string }
+
+function splitTextIntoPhrases(text: string): string[] {
+  const cleaned = text.replace(/\s+/gu, ' ').trim()
+  if (cleaned.length <= 68) return [cleaned]
+  // Split at sentence / clause punctuation first so Arabic & English phrases read naturally.
+  const pieces = cleaned
+    .split(/(?<=[.!?؟؛،,])\s+/u)
+    .map(p => p.trim())
+    .filter(Boolean)
+  const grouped: string[] = []
+  let buffer = ''
+  for (const part of pieces) {
+    if (!buffer) {
+      buffer = part
+    } else if (buffer.length + 1 + part.length <= 68) {
+      buffer += ' ' + part
+    } else {
+      grouped.push(buffer)
+      buffer = part
+    }
+  }
+  if (buffer) grouped.push(buffer)
+  // If a single piece without punctuation is still very long, split cleanly on a midpoint space.
+  const finalOut: string[] = []
+  for (const chunk of grouped) {
+    if (chunk.length <= 84) {
+      finalOut.push(chunk)
+      continue
+    }
+    const words = chunk.split(' ')
+    let line = ''
+    for (const w of words) {
+      if (line && line.length + 1 + w.length > 58) {
+        finalOut.push(line)
+        line = w
+      } else {
+        line = line ? `${line} ${w}` : w
+      }
+    }
+    if (line) finalOut.push(line)
+  }
+  return finalOut.length ? finalOut : [cleaned]
+}
+
+function buildAudioLyricItems(preview?: SubtitlePreview): LyricLine[] {
+  if (!preview) return []
+  const rawItems: LyricLine[] = []
+  const showBilingual = Boolean(preview.bilingual)
+
+  if (Array.isArray(preview.cues) && preview.cues.length > 0) {
+    for (const cue of preview.cues) {
+      const text = cue.text.replace(/\s+/gu, ' ').trim()
+      if (!text || !Number.isFinite(cue.start) || !Number.isFinite(cue.end)) continue
+      const orig = cue.original?.replace(/\s+/gu, ' ').trim()
+      rawItems.push({
+        start: cue.start,
+        end: cue.end,
+        text,
+        subText: showBilingual && orig && orig !== text ? orig : undefined,
+      })
+    }
+  } else if (preview.vtt) {
+    const blocks = preview.vtt
+      .replace(/^\uFEFF/, '')
+      .replace(/\r\n?/g, '\n')
+      .split(/\n{2,}/)
+    for (const block of blocks) {
+      const raw = block
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean)
+      const idx = raw.findIndex(l => l.includes('-->'))
+      if (idx < 0) continue
+      const match =
+        /^((?:\d{1,3}:)?\d{1,2}:\d{1,2}[.,]\d{1,3})\s*-->\s*((?:\d{1,3}:)?\d{1,2}:\d{1,2}[.,]\d{1,3})/.exec(
+          raw[idx],
+        )
+      if (!match) continue
+      const start = parseTimestampToSeconds(match[1])
+      const end = parseTimestampToSeconds(match[2])
+      const lines = raw
+        .slice(idx + 1)
+        .map(l => l.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim())
+        .filter(Boolean)
+      if (Number.isFinite(start) && Number.isFinite(end) && lines.length) {
+        // Only split into primary + secondary lines when lines are genuinely different scripts (e.g. Arabic + Latin bilingual sidecar).
+        const hasArabic = (s: string) => /[\u0600-\u06FF]/u.test(s)
+        const arLines = lines.filter(hasArabic)
+        const nonArLines = lines.filter(l => !hasArabic(l))
+        if (arLines.length > 0 && nonArLines.length > 0) {
+          rawItems.push({
+            start,
+            end,
+            text: arLines.join(' '),
+            subText: nonArLines.join(' '),
+          })
+        } else {
+          rawItems.push({
+            start,
+            end,
+            text: lines.join(' '),
+          })
+        }
+      }
+    }
+  }
+
+  // Segment overly long multi-sentence Whisper blocks into crisp phrases with proportional timing.
+  const expanded: LyricLine[] = []
+  for (const item of rawItems) {
+    const dur = Math.max(0.2, item.end - item.start)
+    if (item.text.length <= 68 || dur < 3.0) {
+      expanded.push(item)
+      continue
+    }
+    const phrases = splitTextIntoPhrases(item.text)
+    if (phrases.length <= 1) {
+      expanded.push(item)
+      continue
+    }
+    const origPhrases = item.subText ? splitTextIntoPhrases(item.subText) : null
+    const totalChars = phrases.reduce((sum, p) => sum + Math.max(1, p.length), 0)
+    let cursor = item.start
+    for (let i = 0; i < phrases.length; i++) {
+      const sliceDur = (Math.max(1, phrases[i].length) / totalChars) * dur
+      const nextEnd = i === phrases.length - 1 ? item.end : cursor + sliceDur
+      expanded.push({
+        start: Math.round(cursor * 1000) / 1000,
+        end: Math.round(nextEnd * 1000) / 1000,
+        text: phrases[i],
+        subText: origPhrases?.[i] ?? (i === 0 ? item.subText : undefined),
+      })
+      cursor = nextEnd
+    }
+  }
+  return expanded
 }
 
 export function AudioPlayerView({
+  mediaEndpoint = null,
   sessionId,
   filePath,
   fileUrl,
@@ -86,6 +243,8 @@ export function AudioPlayerView({
   playbackSpeed,
   showSettings,
   showControls,
+  subtitleDelay = 0,
+  onSubtitleDelayChange,
   equalizer,
   onEqualizerChange,
   equalizerDisabled,
@@ -127,13 +286,169 @@ export function AudioPlayerView({
   toggleTheme,
   artworkControl,
   coverImage,
+  subtitlePreview,
 }: AudioViewProps) {
   const [hasError, setHasError] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
   const [showMediaInfo, setShowMediaInfo] = useState(false)
   const [extraMenuOpen, setExtraMenuOpen] = useState(false)
+  const [activeLyricIndex, setActiveLyricIndex] = useState(-1)
+  const [lyricScale, setLyricScale] = useState(1)
+  const [subtitles, setSubtitles] = useState<PlayerSubtitleTrack[]>([])
+  const [activeSubtitle, setActiveSubtitle] = useState<number>(-1)
+  const [loadedVtt, setLoadedVtt] = useState<string>('')
+  const subtitleFileRef = useRef<string | null>(null)
   const lang = useLang()
   const labels = translations[lang].player
+
+  // Discover sidecar .lrc / .srt / .vtt / .ass files next to the audio file automatically (Media Library & Downloads).
+  useEffect(() => {
+    const sameFile = subtitleFileRef.current === filePath
+    if (!sameFile) {
+      setSubtitles([])
+      setActiveSubtitle(-1)
+      setLoadedVtt('')
+    }
+    if (subtitlePreview) {
+      setSubtitles([
+        {
+          label: subtitlePreview.language.toUpperCase(),
+          language: subtitlePreview.language,
+        },
+      ])
+      setActiveSubtitle(0)
+      subtitleFileRef.current = filePath
+      return
+    }
+    if (filePath && window.cortexDl?.getSubtitles) {
+      let cancelled = false
+      window.cortexDl
+        .getSubtitles(filePath, sessionId)
+        .then(subs => {
+          if (cancelled) return
+          subtitleFileRef.current = filePath
+          setSubtitles(prev => {
+            const externals = sameFile ? prev.filter(item => item.isExternal) : []
+            const merged = [...subs, ...externals]
+            if (merged.length > 0) {
+              const defaultIndex = merged.findIndex(item => !item.isEmbedded)
+              setActiveSubtitle(previous =>
+                sameFile && previous >= -1 && previous < merged.length
+                  ? previous
+                  : defaultIndex >= 0
+                    ? defaultIndex
+                    : 0,
+              )
+            } else {
+              setActiveSubtitle(-1)
+            }
+            return merged
+          })
+        })
+        .catch(() => {})
+      return () => {
+        cancelled = true
+      }
+    }
+  }, [filePath, sessionId, subtitlePreview])
+
+  // Fetch WebVTT content for the active sidecar or externally loaded subtitle/lyrics track.
+  useEffect(() => {
+    if (subtitlePreview) {
+      setLoadedVtt('')
+      return
+    }
+    const track = activeSubtitle >= 0 ? subtitles[activeSubtitle] : undefined
+    if (!track?.filePath || !mediaEndpoint) {
+      setLoadedVtt('')
+      return
+    }
+    const url = buildMediaUrl(track.filePath, mediaEndpoint, {
+      subtitle: 'true',
+      session: sessionId,
+    })
+    if (!url) {
+      setLoadedVtt('')
+      return
+    }
+    const controller = new AbortController()
+    fetch(url, { signal: controller.signal })
+      .then(res => (res.ok ? res.text() : ''))
+      .then(text => {
+        if (!controller.signal.aborted) setLoadedVtt(text)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadedVtt('')
+      })
+    return () => controller.abort()
+  }, [activeSubtitle, subtitles, mediaEndpoint, sessionId, subtitlePreview])
+
+  const handleLoadExternalSubtitle = useCallback(async () => {
+    const picker = window.cortexDl?.selectExternalSubtitle
+    if (!picker) return
+    try {
+      const picked = await picker(sessionId)
+      if (!picked) return
+      setSubtitles(prev => {
+        const existingIndex = prev.findIndex(item => item.filePath === picked.filePath)
+        if (existingIndex >= 0) {
+          setActiveSubtitle(existingIndex)
+          return prev
+        }
+        const next = [...prev, picked]
+        setActiveSubtitle(next.length - 1)
+        return next
+      })
+    } catch (error) {
+      console.error('[AudioSubtitles] Failed to load external lyrics/subtitle:', error)
+    }
+  }, [sessionId])
+
+  const effectivePreview = useMemo<SubtitlePreview | undefined>(() => {
+    if (activeSubtitle < 0) return undefined
+    if (subtitlePreview) return subtitlePreview
+    if (!loadedVtt.trim()) return undefined
+    const track = subtitles[activeSubtitle]
+    return {
+      language: track?.language || 'und',
+      vtt: loadedVtt,
+    }
+  }, [activeSubtitle, subtitlePreview, loadedVtt, subtitles])
+
+  const lyricCues = useMemo(() => buildAudioLyricItems(effectivePreview), [effectivePreview])
+  const hasLyrics = !isMiniMode && lyricCues.length > 0
+  const lyricsScrollRef = useRef<HTMLDivElement>(null)
+  const activeLyricRef = useRef<HTMLButtonElement>(null)
+
+  const syncLyricIndex = useCallback(() => {
+    if (!lyricCues.length || !audioRef.current) return
+    const now = audioRef.current.currentTime + streamStartOffset - subtitleDelay
+    let found = -1
+    for (let i = 0; i < lyricCues.length; i++) {
+      if (now >= lyricCues[i].start && now <= lyricCues[i].end + 0.15) {
+        found = i
+        break
+      }
+      if (now > lyricCues[i].end) found = i
+    }
+    setActiveLyricIndex(prev => (prev === found ? prev : found))
+  }, [lyricCues, audioRef, streamStartOffset, subtitleDelay])
+
+  useEffect(() => {
+    setActiveLyricIndex(-1)
+  }, [effectivePreview])
+
+  useEffect(() => {
+    if (!hasLyrics) return
+    const container = lyricsScrollRef.current
+    const activeEl = activeLyricRef.current
+    if (!container || !activeEl) return
+    const targetTop = activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2
+    container.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
+  }, [activeLyricIndex, hasLyrics])
   const wrapperRef = useRef<HTMLDivElement>(null)
   const recordRef = useRef<HTMLDivElement>(null)
   const previousRecord = useRef<DOMRect | null>(null)
@@ -256,7 +571,10 @@ export function AudioPlayerView({
         ref={audioRef}
         src={fileUrl || undefined}
         preload={playbackMode === 'direct' ? 'metadata' : 'auto'}
-        onTimeUpdate={onTimeUpdate}
+        onTimeUpdate={() => {
+          syncLyricIndex()
+          onTimeUpdate()
+        }}
         onLoadedMetadata={() => {
           setHasError(false)
           onLoadedMetadata()
@@ -283,7 +601,7 @@ export function AudioPlayerView({
         actions={infoAction}
       />
 
-      <div className={`audio-player-body theme-${currentTheme}`}>
+      <div className={`audio-player-body theme-${currentTheme} ${hasLyrics ? 'has-lyrics' : ''}`}>
         {coverImage && (
           <div
             className="audio-cover-ambient"
@@ -344,30 +662,100 @@ export function AudioPlayerView({
             </div>
           </div>
         ) : (
-          <div className="audio-center-stage">
-            <div ref={recordRef} className="audio-record-motion">
-              <div className={`vinyl-record ${isPlaying ? 'is-spinning' : ''}`}>
-                {coverImage && <img className="audio-cover-image" src={coverImage} alt="" />}
-                <div className="vinyl-groove vinyl-groove-1" />
-                <div className="vinyl-groove vinyl-groove-2" />
-                <div className="vinyl-groove vinyl-groove-3" />
-                <div className="vinyl-groove vinyl-groove-4" />
-                <div className="vinyl-label" />
+          <div className={`audio-center-stage ${hasLyrics ? 'has-lyrics' : ''}`}>
+            <div className="audio-stage-disc">
+              <div ref={recordRef} className="audio-record-motion">
+                <div className={`vinyl-record ${isPlaying ? 'is-spinning' : ''}`}>
+                  {coverImage && <img className="audio-cover-image" src={coverImage} alt="" />}
+                  <div className="vinyl-groove vinyl-groove-1" />
+                  <div className="vinyl-groove vinyl-groove-2" />
+                  <div className="vinyl-groove vinyl-groove-3" />
+                  <div className="vinyl-groove vinyl-groove-4" />
+                  <div className="vinyl-label" />
+                </div>
               </div>
+              {!isMiniMode && (
+                <div className="audio-stage-meta">
+                  {title && (
+                    <h3 className="audio-stage-title" dir="auto" title={title}>
+                      {title}
+                    </h3>
+                  )}
+                  {audioMetaPill && (
+                    <span className="audio-quality-pill" dir="ltr">
+                      {audioMetaPill}
+                      {equalizer.enabled ? ' · EQ' : ''}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
-            {!isMiniMode && (
-              <div className="audio-stage-meta">
-                {title && (
-                  <h3 className="audio-stage-title" dir="auto" title={title}>
-                    {title}
-                  </h3>
-                )}
-                {audioMetaPill && (
-                  <span className="audio-quality-pill" dir="ltr">
-                    {audioMetaPill}
-                    {equalizer.enabled ? ' · EQ' : ''}
+            {hasLyrics && (
+              <div
+                className="audio-live-lyrics"
+                aria-label={translations[lang].subtitles.studio.liveLyricsLabel}
+                onClick={e => e.stopPropagation()}
+                onWheel={e => e.stopPropagation()}
+              >
+                <div className="audio-lyrics-toolbar">
+                  <span className="audio-lyrics-title">
+                    <Captions size={14} aria-hidden="true" />
+                    <span>{translations[lang].subtitles.studio.liveLyricsLabel}</span>
                   </span>
-                )}
+                  <div className="audio-lyrics-zoom" dir="ltr">
+                    <button
+                      type="button"
+                      className="audio-lyrics-zoom-btn"
+                      disabled={lyricScale <= 0.85}
+                      onClick={() =>
+                        setLyricScale(s => Math.max(0.85, Math.round((s - 0.15) * 100) / 100))
+                      }
+                      aria-label="Decrease lyrics size"
+                    >
+                      A-
+                    </button>
+                    <button
+                      type="button"
+                      className="audio-lyrics-zoom-btn"
+                      disabled={lyricScale >= 1.45}
+                      onClick={() =>
+                        setLyricScale(s => Math.min(1.45, Math.round((s + 0.15) * 100) / 100))
+                      }
+                      aria-label="Increase lyrics size"
+                    >
+                      A+
+                    </button>
+                  </div>
+                </div>
+                <div
+                  ref={lyricsScrollRef}
+                  className="audio-lyrics-scroll custom-scrollbar"
+                  style={{ '--lyric-scale': lyricScale } as React.CSSProperties}
+                >
+                  {lyricCues.map((cue, idx) => {
+                    const currentIdx = activeLyricIndex < 0 ? 0 : activeLyricIndex
+                    const isCurrent = idx === currentIdx
+                    const stateClass = isCurrent ? 'active' : idx < currentIdx ? 'past' : 'upcoming'
+                    return (
+                      <button
+                        key={`${idx}-${cue.start}`}
+                        ref={isCurrent ? activeLyricRef : undefined}
+                        type="button"
+                        className={`audio-lyric-slot ${stateClass}`}
+                        onClick={() => onSeek(cue.start)}
+                      >
+                        <span dir="auto" className="audio-lyric-main">
+                          {cue.text}
+                        </span>
+                        {cue.subText && (
+                          <span dir="auto" className="audio-lyric-sub">
+                            {cue.subText}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -463,6 +851,17 @@ export function AudioPlayerView({
           artworkControl={artworkControl}
           mediaRef={mediaRef}
           mediaType="audio"
+          subtitles={subtitles}
+          activeSubtitle={activeSubtitle}
+          onSubtitleChange={setActiveSubtitle}
+          onSubtitleMenuChange={setExtraMenuOpen}
+          subtitleDelay={subtitleDelay}
+          onSubtitleDelayChange={onSubtitleDelayChange}
+          onLoadExternalSubtitle={
+            typeof window.cortexDl?.selectExternalSubtitle === 'function'
+              ? handleLoadExternalSubtitle
+              : undefined
+          }
           isPlaying={isPlaying}
           duration={duration}
           streamStartOffset={streamStartOffset}

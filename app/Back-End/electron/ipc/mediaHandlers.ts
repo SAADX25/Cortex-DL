@@ -17,7 +17,7 @@ const SUBTITLE_SOURCE_EXTENSIONS = new Set<string>(
 const VIDEO_SUBTITLE_PROBE_EXTENSIONS = new Set<string>(
   LIBRARY_VIDEO_EXTENSIONS.map(ext => `.${ext.toLowerCase()}`),
 )
-const SIDECAR_SUBTITLE_EXTS = ['.vtt', '.srt', '.ass', '.ssa'] as const
+const SIDECAR_SUBTITLE_EXTS = ['.lrc', '.vtt', '.srt', '.ass', '.ssa'] as const
 const BITMAP_SUBTITLE_CODECS = new Set([
   'hdmv_pgs_subtitle',
   'pgssub',
@@ -78,7 +78,7 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
       const result = await dialog.showOpenDialog(win, {
         title: 'Load Subtitle File',
         properties: ['openFile'],
-        filters: [{ name: 'Subtitles', extensions: ['srt', 'vtt', 'ass', 'ssa'] }],
+        filters: [{ name: 'Subtitles & Lyrics', extensions: ['srt', 'vtt', 'lrc', 'ass', 'ssa'] }],
       })
       if (result.canceled || !result.filePaths.length) return null
       const picked = path.normalize(result.filePaths[0])
@@ -96,7 +96,7 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
         filePath: resolved,
         isEmbedded: false,
         isExternal: true,
-        format: ext.slice(1) as 'vtt' | 'srt' | 'ass' | 'ssa',
+        format: ext.slice(1) as 'vtt' | 'srt' | 'ass' | 'ssa' | 'lrc',
       }
     },
   )
@@ -204,21 +204,43 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
         const files = await fsPromises.readdir(dir)
         const subtitles: PlayerSubtitleTrack[] = []
 
+        const baseLower = baseName.toLowerCase()
         for (const file of files) {
           const lower = file.toLowerCase()
           const matchedExt = SIDECAR_SUBTITLE_EXTS.find(subExt => lower.endsWith(subExt))
-          if (file.startsWith(baseName + '.') && matchedExt) {
+          if (!matchedExt) continue
+          const isExact = lower === baseLower + matchedExt
+          const isSuffixed = lower.startsWith(baseLower + '.')
+          if (!isExact && !isSuffixed) continue
+          const fullSubPath = path.join(dir, file)
+          try {
+            const subResolved = await fsPromises.realpath(fullSubPath)
+            const subStat = await fsPromises.stat(subResolved)
+            if (!subStat.isFile() || subStat.size <= 0 || subStat.size > 5 * 1024 * 1024) continue
+            allowExternalSubtitle?.(playerSession, subResolved)
             const namePart = file.slice(baseName.length, -matchedExt.length)
-            const langCode = namePart.replace(/^\./, '') || 'Unknown'
+            const rawTag = namePart.replace(/^\./, '')
+            const langCode = rawTag.split('.')[0] || 'und'
+            const fmt = matchedExt.slice(1) as 'vtt' | 'srt' | 'ass' | 'ssa' | 'lrc'
+            const label = rawTag ? `${rawTag.toUpperCase()} (${fmt.toUpperCase()})` : fmt.toUpperCase()
             subtitles.push({
-              label: langCode.toUpperCase(),
+              label,
               language: langCode,
-              filePath: path.join(dir, file),
+              filePath: subResolved,
               isEmbedded: false,
-              format: matchedExt.slice(1) as 'vtt' | 'srt' | 'ass' | 'ssa',
+              format: fmt,
             })
+          } catch {
+            continue
           }
         }
+        // Prefer synced lyrics (.lrc) first for audio files, and VTT/SRT first for video files.
+        const isVideo = VIDEO_SUBTITLE_PROBE_EXTENSIONS.has(ext.toLowerCase())
+        const rank = (fmt?: string) =>
+          isVideo
+            ? { vtt: 0, srt: 1, ass: 2, ssa: 3, lrc: 4 }[fmt ?? ''] ?? 5
+            : { lrc: 0, vtt: 1, srt: 2, ass: 3, ssa: 4 }[fmt ?? ''] ?? 5
+        subtitles.sort((a, b) => rank(a.format) - rank(b.format))
 
         try {
           await ensureEnginesReady(['ffprobe'])

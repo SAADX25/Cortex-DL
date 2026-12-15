@@ -82,6 +82,20 @@ export const SUBTITLE_ASSETS: Record<string, SubtitleAsset> = {
     sha256: '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2',
     url: whisperRepo + 'ggml-large-v3-turbo-q5_0.bin',
   },
+  lite: {
+    id: 'whisper-small-q5',
+    file: 'ggml-small-q5_1.bin',
+    bytes: 190085487,
+    sha256: 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb',
+    url: whisperRepo + 'ggml-small-q5_1.bin',
+  },
+  mini: {
+    id: 'whisper-base-q5',
+    file: 'ggml-base-q5_1.bin',
+    bytes: 59707625,
+    sha256: '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898',
+    url: whisperRepo + 'ggml-base-q5_1.bin',
+  },
   vad: {
     id: 'silero-v6.2',
     file: 'ggml-silero-v6.2.0.bin',

@@ -63,6 +63,8 @@ export class SubtitleAssets {
       'vad',
       'accurate',
       'fast',
+      'lite',
+      'mini',
       'llama',
       'standard',
       'quality',
@@ -80,6 +82,8 @@ export class SubtitleAssets {
       speech: {
         accurate: found.whisper && found.vad && found.accurate,
         fast: found.whisper && found.vad && found.fast,
+        lite: found.whisper && found.vad && found.lite,
+        mini: found.whisper && found.vad && found.mini,
       },
       translation: {
         standard: found.llama && found.standard,
@@ -94,6 +98,8 @@ export class SubtitleAssets {
             speech: {
               accurate: found.whisperGpu && found.cudaLibraries && found.accurateGpu,
               fast: found.whisperGpu && found.cudaLibraries && found.fast,
+              lite: found.whisperGpu && found.cudaLibraries && found.lite,
+              mini: found.whisperGpu && found.cudaLibraries && found.mini,
             },
             translation: found.llamaGpu,
           }
@@ -111,19 +117,17 @@ export class SubtitleAssets {
       throw new Error('LOCAL_SUBTITLES_WINDOWS_X64')
     await fs.mkdir(this.root, { recursive: true })
     const gpu = compute === 'auto' ? await detectNvidiaGpu(signal) : null
+    // Ultra-light CPU models (mini 57 MB / lite 181 MB) skip the 706 MB CUDA bundle so total download stays tiny.
+    const needsSpeechGpu = Boolean(gpu && ['accurate', 'fast'].includes(speech))
     const selected = [
       'whisper',
       'vad',
       speech,
       ...(translation ? ['llama', translation] : []),
-      ...(gpu
-        ? [
-            'whisperGpu',
-            'cudaLibraries',
-            ...(speech === 'accurate' ? ['accurateGpu'] : []),
-            ...(translation ? ['llamaGpu'] : []),
-          ]
+      ...(needsSpeechGpu
+        ? ['whisperGpu', 'cudaLibraries', ...(speech === 'accurate' ? ['accurateGpu'] : [])]
         : []),
+      ...(gpu && translation ? ['llamaGpu'] : []),
     ]
     const missing: SubtitleAsset[] = []
     for (const key of selected) {

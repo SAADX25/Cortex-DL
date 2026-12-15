@@ -182,7 +182,7 @@ export type PlayerSubtitleTrack = {
   isEmbedded?: boolean
   isExternal?: boolean
   streamIndex?: number
-  format?: 'vtt' | 'srt' | 'ass' | 'ssa' | 'embedded'
+  format?: 'vtt' | 'srt' | 'ass' | 'ssa' | 'lrc' | 'embedded'
 }
 
 export type PlaybackMode = 'direct' | 'remux' | 'transcode'
