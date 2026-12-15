@@ -233,14 +233,16 @@ suite('Download attempts', test => {
   test('cancel at source probe, validation probe, promotion, and subtitle publication rolls back without Completed/stats/notification', async () =>
     sandbox(async dir => {
       const source = path.join(dir, 'source.mp4')
+      const remuxSource = path.join(dir, 'source.mkv')
       fixture(source, true)
+      fixture(remuxSource, true)
       for (const point of ['probe1', 'probe2', 'promotion', 'subtitle']) {
         const t = item(dir, {
           id: point,
           filename: point + '.mp4',
           filePath: path.join(dir, point + '.mp4'),
         })
-        await withCandidate(t, source, async manager => {
+        await withCandidate(t, point === 'probe2' ? remuxSource : source, async manager => {
           const probe = media.probeMediaFile,
             link = fs.link
           let probes = 0,

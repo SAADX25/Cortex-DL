@@ -25,9 +25,30 @@ export async function releaseAudioGraph(
   context: AudioContext,
   source: MediaElementAudioSourceNode,
   analyser: AnalyserNode,
+  extraNodes?: AudioNode[],
 ): Promise<void> {
-  source.disconnect(analyser)
-  analyser.disconnect()
+  if (extraNodes && extraNodes.length > 0) {
+    try {
+      source.disconnect()
+    } catch {
+      // Ignore already disconnected source.
+    }
+    for (const node of extraNodes) {
+      try {
+        node.disconnect()
+      } catch {
+        // Ignore already disconnected filter/gain node.
+      }
+    }
+    try {
+      analyser.disconnect()
+    } catch {
+      // Ignore already disconnected analyser.
+    }
+  } else {
+    source.disconnect(analyser)
+    analyser.disconnect()
+  }
   await context.close().catch(() => {})
 }
 

@@ -1,11 +1,22 @@
-// Video surface, ambilight canvas, subtitle track loader/sync, and floating-mode control layout.
+// Cinema video surface: ambilight, universal playback badges, live subtitle cue sync/external import, OSD feedback, and floating layout.
 import React from 'react'
 import { PlayerControls } from './PlayerControls'
 import { MediaInfoOverlay } from './MediaInfoOverlay'
 import { PlayerHeader } from './PlayerHeader'
 import { buildMediaUrl, type MediaEndpoint } from '../../lib/mediaEndpoint'
 import type { SubtitlePreview } from '../../../../Shared/localSubtitles'
-import { GripHorizontal } from 'lucide-react'
+import type { PlaybackMode, PlayerMediaInfo, PlayerSubtitleTrack } from '../../../../Shared/types'
+import type { EqualizerState } from './audioEqualizer'
+import type { AbLoopRange } from './PlayerSettingsMenu'
+import {
+  getVideoAspectStyle,
+  type AspectRatioMode,
+  type RepeatMode,
+  type SubtitleSize,
+} from './playerUtils'
+import { ExternalLink, GripHorizontal, RefreshCw } from 'lucide-react'
+import { useLang } from '../../stores/useSettingsStore'
+import { translations } from '../../translations'
 
 interface VideoViewProps {
   mediaEndpoint: MediaEndpoint | null
@@ -14,15 +25,48 @@ interface VideoViewProps {
   title: string
   filePath: string
   subtitlePreview?: SubtitlePreview
+  mediaInfo?: PlayerMediaInfo | null
+  playbackMode: PlaybackMode
+  isPreparingStream?: boolean
+  streamStartOffset: number
   isPlaying: boolean
   duration: number
   volume: number
+  maxVolume: number
   isMuted: boolean
   playbackSpeed: number
   showSettings: boolean
   isFullscreen: boolean
   showControls: boolean
   isFloating?: boolean
+  aspectRatio: AspectRatioMode
+  onAspectRatioChange: (mode: AspectRatioMode) => void
+  subtitleDelay: number
+  onSubtitleDelayChange: (delay: number) => void
+  subtitleSize: SubtitleSize
+  onSubtitleSizeChange: (size: SubtitleSize) => void
+  activeAudioTrack: number
+  onAudioTrackChange: (audioIndex: number) => void
+  equalizer: EqualizerState
+  onEqualizerChange: (next: EqualizerState) => void
+  equalizerDisabled: boolean
+  abLoop: AbLoopRange
+  onSetLoopA: () => void
+  onSetLoopB: () => void
+  onClearLoop: () => void
+  repeatMode: RepeatMode
+  onCycleRepeat: () => void
+  hasPrevTrack: boolean
+  hasNextTrack: boolean
+  onPrevTrack: () => void
+  onNextTrack: () => void
+  onSkipBy: (deltaSeconds: number) => void
+  onScreenshot: () => void
+  onWheelVolume: (deltaY: number) => void
+  onPlaybackError: (code: number | undefined) => boolean
+  onRetryTranscode: () => void
+  onOpenExternal: () => void
+  osdMessage: string | null
   videoRef: React.RefObject<HTMLVideoElement>
   mediaRef: React.RefObject<HTMLVideoElement | HTMLAudioElement | null>
   ambilightRef: React.RefObject<HTMLCanvasElement>
@@ -32,6 +76,7 @@ interface VideoViewProps {
   toggleMute: () => void
   onSpeedChange: (speed: number) => void
   toggleSettings: () => void
+  onCloseSettings: () => void
   toggleFullscreen: () => void
   togglePiP: () => void
   onTimeUpdate: () => void
@@ -44,6 +89,25 @@ interface VideoViewProps {
   artworkMenuOpen?: boolean
 }
 
+const originalCueTiming = new WeakMap<TextTrackCue, { start: number; end: number }>()
+
+function applyCueOffset(track: TextTrack, offsetSeconds: number): void {
+  const cues = track.cues
+  if (!cues || cues.length === 0) return
+  for (let i = 0; i < cues.length; i++) {
+    const cue = cues[i]
+    let base = originalCueTiming.get(cue)
+    if (!base) {
+      base = { start: cue.startTime, end: cue.endTime }
+      originalCueTiming.set(cue, base)
+    }
+    const nextStart = Math.max(0, base.start + offsetSeconds)
+    const nextEnd = Math.max(nextStart + 0.05, base.end + offsetSeconds)
+    if (Math.abs(cue.startTime - nextStart) > 0.001) cue.startTime = nextStart
+    if (Math.abs(cue.endTime - nextEnd) > 0.001) cue.endTime = nextEnd
+  }
+}
+
 export function VideoPlayerView({
   mediaEndpoint,
   sessionId,
@@ -51,15 +115,48 @@ export function VideoPlayerView({
   title,
   filePath,
   subtitlePreview,
+  mediaInfo,
+  playbackMode,
+  isPreparingStream,
+  streamStartOffset,
   isPlaying,
   duration,
   volume,
+  maxVolume,
   isMuted,
   playbackSpeed,
   showSettings,
   isFullscreen,
   showControls,
   isFloating,
+  aspectRatio,
+  onAspectRatioChange,
+  subtitleDelay,
+  onSubtitleDelayChange,
+  subtitleSize,
+  onSubtitleSizeChange,
+  activeAudioTrack,
+  onAudioTrackChange,
+  equalizer,
+  onEqualizerChange,
+  equalizerDisabled,
+  abLoop,
+  onSetLoopA,
+  onSetLoopB,
+  onClearLoop,
+  repeatMode,
+  onCycleRepeat,
+  hasPrevTrack,
+  hasNextTrack,
+  onPrevTrack,
+  onNextTrack,
+  onSkipBy,
+  onScreenshot,
+  onWheelVolume,
+  onPlaybackError,
+  onRetryTranscode,
+  onOpenExternal,
+  osdMessage,
   videoRef,
   mediaRef,
   ambilightRef,
@@ -69,6 +166,7 @@ export function VideoPlayerView({
   toggleMute,
   onSpeedChange,
   toggleSettings,
+  onCloseSettings,
   toggleFullscreen,
   togglePiP,
   onTimeUpdate,
@@ -80,15 +178,31 @@ export function VideoPlayerView({
   artworkControl,
   artworkMenuOpen,
 }: VideoViewProps) {
+  const lang = useLang()
+  const p = translations[lang].player
   const [isBuffering, setIsBuffering] = React.useState(true)
   const [subtitleMenuOpen, setSubtitleMenuOpen] = React.useState(false)
+  const [extraMenuOpen, setExtraMenuOpen] = React.useState(false)
   const [showMediaInfo, setShowMediaInfo] = React.useState(false)
   const [hasError, setHasError] = React.useState(false)
   const [subtitles, setSubtitles] = React.useState<
-    (import('../../../../Shared/types').PlayerSubtitleTrack & { previewUrl?: string })[]
+    (PlayerSubtitleTrack & { previewUrl?: string })[]
   >([])
   const [activeSubtitle, setActiveSubtitle] = React.useState<number>(-1)
   const subtitleFile = React.useRef<string | null>(null)
+  const clickTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  React.useEffect(() => {
+    setHasError(false)
+    if (fileUrl) setIsBuffering(true)
+  }, [fileUrl])
+
+  React.useEffect(
+    () => () => {
+      if (clickTimerRef.current) clearTimeout(clickTimerRef.current)
+    },
+    [],
+  )
 
   React.useEffect(() => {
     setShowMediaInfo(false)
@@ -114,15 +228,21 @@ export function VideoPlayerView({
         .then(subs => {
           if (cancelled) return
           subtitleFile.current = filePath
-          setSubtitles(subs)
-          if (subs && subs.length > 0) {
-            // Keep the user's chosen track index if the same file reloaded (e.g. after session refresh).
-            setActiveSubtitle(previous =>
-              sameFile && previous >= -1 && previous < subs.length ? previous : 0,
-            )
-          } else {
-            setActiveSubtitle(-1)
-          }
+          setSubtitles(prev => {
+            // Retain any external subtitle tracks manually imported during this file session.
+            const externals = sameFile ? prev.filter(item => item.isExternal) : []
+            const merged = [...subs, ...externals]
+            if (merged.length > 0) {
+              // Auto-enable first sidecar subtitle; leave embedded tracks off until selected so MKVs don't spawn FFmpeg eagerly.
+              const defaultIndex = merged.findIndex(item => !item.isEmbedded)
+              setActiveSubtitle(previous =>
+                sameFile && previous >= -1 && previous < merged.length ? previous : defaultIndex,
+              )
+            } else {
+              setActiveSubtitle(-1)
+            }
+            return merged
+          })
         })
         .catch(console.error)
       return () => {
@@ -131,14 +251,40 @@ export function VideoPlayerView({
     }
   }, [filePath, sessionId, subtitlePreview])
 
-  // Chromium registers <track> elements asynchronously, so re-apply visibility across load/addtrack events.
+  const handleLoadExternalSubtitle = React.useCallback(async () => {
+    const picker = window.cortexDl?.selectExternalSubtitle
+    if (!picker) return
+    try {
+      const picked = await picker(sessionId)
+      if (!picked) return
+      setSubtitles(prev => {
+        const existingIndex = prev.findIndex(item => item.filePath === picked.filePath)
+        if (existingIndex >= 0) {
+          setActiveSubtitle(existingIndex)
+          return prev
+        }
+        const next = [...prev, picked]
+        setActiveSubtitle(next.length - 1)
+        return next
+      })
+    } catch (error) {
+      console.error('[Subtitles] Failed to load external subtitle:', error)
+    }
+  }, [sessionId])
+
+  // Keep native <track> modes synchronized and shift cues for live subtitle delay / remux seek offset.
   React.useEffect(() => {
     if (!videoRef.current) return
     const video = videoRef.current
+    const cueShift = subtitleDelay - streamStartOffset
     const apply = () => {
       const tracks = video.textTracks
       for (let i = 0; i < tracks.length; i++) {
-        tracks[i].mode = i === activeSubtitle ? 'showing' : 'disabled'
+        const isActive = i === activeSubtitle
+        tracks[i].mode = isActive ? 'showing' : 'disabled'
+        if (isActive && (cueShift !== 0 || tracks[i].cues?.length)) {
+          applyCueOffset(tracks[i], cueShift)
+        }
       }
     }
     apply()
@@ -152,7 +298,21 @@ export function VideoPlayerView({
       video.textTracks.removeEventListener('addtrack', apply)
       elements.forEach(track => track.removeEventListener('load', apply))
     }
-  }, [activeSubtitle, subtitles, videoRef, fileUrl, sessionId])
+  }, [activeSubtitle, subtitles, videoRef, fileUrl, sessionId, subtitleDelay, streamStartOffset])
+
+  const handleVideoClick = () => {
+    if (isFloating) return
+    if (clickTimerRef.current) {
+      clearTimeout(clickTimerRef.current)
+      clickTimerRef.current = null
+      toggleFullscreen()
+      return
+    }
+    clickTimerRef.current = setTimeout(() => {
+      clickTimerRef.current = null
+      togglePlay()
+    }, 200)
+  }
 
   const infoAction = (
     <MediaInfoOverlay
@@ -162,19 +322,37 @@ export function VideoPlayerView({
       videoWidth={videoRef.current?.videoWidth}
       videoHeight={videoRef.current?.videoHeight}
       mediaType="video"
+      mediaInfo={mediaInfo}
+      playbackMode={playbackMode}
+      activeAudioTrack={activeAudioTrack}
       showOverlay={showMediaInfo}
       toggleOverlay={() => setShowMediaInfo(!showMediaInfo)}
       closeOverlay={() => setShowMediaInfo(false)}
     />
   )
+
+  const qualityBadge = React.useMemo(() => {
+    const badges: string[] = []
+    const h = videoRef.current?.videoHeight || mediaInfo?.height || 0
+    if (h >= 2160) badges.push('4K')
+    else if (h >= 1440) badges.push('2K')
+    else if (h >= 1080) badges.push('1080p')
+    if (mediaInfo?.isHdr) badges.push('HDR')
+    if (playbackMode === 'remux') badges.push(p.modeRemux)
+    else if (playbackMode === 'transcode')
+      badges.push(mediaInfo?.hwEncoder ? p.modeGpuTranscode : p.modeTranscode)
+    return badges.length > 0 ? badges.join(' · ') : null
+  }, [mediaInfo?.height, mediaInfo?.isHdr, mediaInfo?.hwEncoder, playbackMode, p, videoRef])
+
   const playerActions = (
     <>
       {infoAction}
       <button
+        type="button"
         className="media-player-close"
         onClick={onClose}
-        title="Close (Esc)"
-        aria-label="Close player (Esc)"
+        title={p.close}
+        aria-label={p.close}
       >
         <svg
           width="20"
@@ -193,18 +371,43 @@ export function VideoPlayerView({
     </>
   )
 
+  const headerActions = (
+    <>
+      {qualityBadge && (
+        <span className={`player-engine-badge mode-${playbackMode}`} dir="ltr">
+          {qualityBadge}
+        </span>
+      )}
+      {infoAction}
+    </>
+  )
+
+  const footerVisible =
+    isFloating ||
+    showControls ||
+    subtitleMenuOpen ||
+    artworkMenuOpen ||
+    extraMenuOpen ||
+    showSettings
+
   return (
     <>
-      <div className="player-body">
+      <div
+        className="player-body"
+        onWheel={e => {
+          if (!isFloating) onWheelVolume(e.deltaY)
+        }}
+      >
         <div className="video-wrapper">
           <canvas ref={ambilightRef} className="ambilight-video" />
 
           <video
             ref={videoRef}
-            className="main-video"
+            className={`main-video subtitle-size-${subtitleSize}`}
+            style={getVideoAspectStyle(aspectRatio)}
             src={fileUrl || undefined}
-            preload="metadata"
-            onClick={isFloating ? undefined : togglePlay}
+            preload={playbackMode === 'direct' ? 'metadata' : 'auto'}
+            onClick={handleVideoClick}
             onTimeUpdate={onTimeUpdate}
             onLoadedMetadata={onLoadedMetadata}
             onEnded={onEnded}
@@ -221,15 +424,27 @@ export function VideoPlayerView({
               setIsBuffering(false)
               setHasError(false)
             }}
-            onError={() => {
-              setIsBuffering(false)
-              setHasError(true)
+            onError={e => {
+              if (!fileUrl) return
+              const code = e.currentTarget.error?.code
+              const escalated = onPlaybackError(code)
+              if (escalated) {
+                setIsBuffering(true)
+                setHasError(false)
+              } else {
+                setIsBuffering(false)
+                setHasError(true)
+              }
             }}
             crossOrigin="anonymous"
             playsInline
           >
             {subtitles.map((sub, i) => {
-              // Embedded tracks and .srt sidecars go through the local server's on-the-fly WebVTT converter.
+              const lowerPath = sub.filePath?.toLowerCase() ?? ''
+              const needsVttConvert =
+                lowerPath.endsWith('.srt') ||
+                lowerPath.endsWith('.ass') ||
+                lowerPath.endsWith('.ssa')
               const srcUrl =
                 sub.previewUrl ??
                 (sub.isEmbedded
@@ -240,16 +455,14 @@ export function VideoPlayerView({
                     })
                   : buildMediaUrl(sub.filePath, mediaEndpoint, {
                       session: sessionId,
-                      ...(sub.filePath?.endsWith('.srt')
-                        ? { subtitle: 'true', streamIndex: 0 }
-                        : {}),
+                      ...(needsVttConvert ? { subtitle: 'true', streamIndex: 0 } : {}),
                     }))
 
               if (!srcUrl) return null
 
               return (
                 <track
-                  key={`${i}-${sub.label}`}
+                  key={`${i}-${sub.label}-${sub.filePath ?? sub.streamIndex ?? ''}`}
                   kind="subtitles"
                   label={sub.label}
                   srcLang={sub.language}
@@ -259,21 +472,14 @@ export function VideoPlayerView({
             })}
           </video>
 
+          {osdMessage && (
+            <div className="player-osd-pill" role="status" aria-live="polite">
+              {osdMessage}
+            </div>
+          )}
+
           {hasError && (
-            <div
-              className="buffering-overlay"
-              style={{
-                background: 'rgba(0,0,0,0.85)',
-                color: '#f87171',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '20px',
-                textAlign: 'center',
-              }}
-            >
+            <div className="player-error-card" role="alert">
               <svg
                 width="40"
                 height="40"
@@ -286,16 +492,43 @@ export function VideoPlayerView({
                 <line x1="12" y1="8" x2="12" y2="12" />
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
-              <span style={{ fontSize: '15px', fontWeight: 600 }}>Unable to play video file</span>
-              <span style={{ fontSize: '13px', opacity: 0.8 }}>
-                File may be corrupted, missing, or in an unsupported format.
-              </span>
+              <span className="player-error-title">{p.videoErrorTitle}</span>
+              <span className="player-error-desc">{p.videoErrorDesc}</span>
+              <div className="player-error-actions">
+                {playbackMode !== 'transcode' && (
+                  <button
+                    type="button"
+                    className="player-error-btn primary"
+                    onClick={e => {
+                      e.stopPropagation()
+                      setHasError(false)
+                      setIsBuffering(true)
+                      onRetryTranscode()
+                    }}
+                  >
+                    <RefreshCw size={15} />
+                    <span>{p.retryTranscode}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="player-error-btn"
+                  onClick={e => {
+                    e.stopPropagation()
+                    onOpenExternal()
+                  }}
+                >
+                  <ExternalLink size={15} />
+                  <span>{p.openExternal}</span>
+                </button>
+              </div>
             </div>
           )}
 
-          {isBuffering && !hasError && (
+          {(isBuffering || isPreparingStream) && !hasError && (
             <div className="buffering-overlay">
               <div className="spinner-buffering"></div>
+              {isPreparingStream && <span className="buffering-label">{p.preparingStream}</span>}
             </div>
           )}
         </div>
@@ -306,7 +539,7 @@ export function VideoPlayerView({
           title={title}
           visible={showControls || showMediaInfo}
           onClose={onClose}
-          actions={infoAction}
+          actions={headerActions}
         />
       )}
 
@@ -314,14 +547,13 @@ export function VideoPlayerView({
         className="player-footer"
         dir={isFloating ? 'ltr' : undefined}
         style={{
-          opacity: isFloating || showControls || subtitleMenuOpen || artworkMenuOpen ? 1 : 0,
-          pointerEvents:
-            isFloating || showControls || subtitleMenuOpen || artworkMenuOpen ? 'auto' : 'none',
+          opacity: footerVisible ? 1 : 0,
+          pointerEvents: footerVisible ? 'auto' : 'none',
         }}
         onClick={e => e.stopPropagation()}
       >
         {isFloating && (
-          <div className="floating-player-drag-handle" title="Drag to move" aria-hidden="true">
+          <div className="floating-player-drag-handle" title={p.dragToMove} aria-hidden="true">
             <GripHorizontal size={16} />
           </div>
         )}
@@ -331,7 +563,9 @@ export function VideoPlayerView({
           mediaType="video"
           isPlaying={isPlaying}
           duration={duration}
+          streamStartOffset={streamStartOffset}
           volume={volume}
+          maxVolume={maxVolume}
           isMuted={isMuted}
           playbackSpeed={playbackSpeed}
           showSettings={showSettings}
@@ -340,12 +574,43 @@ export function VideoPlayerView({
           activeSubtitle={activeSubtitle}
           onSubtitleChange={setActiveSubtitle}
           onSubtitleMenuChange={setSubtitleMenuOpen}
+          subtitleDelay={subtitleDelay}
+          onSubtitleDelayChange={onSubtitleDelayChange}
+          subtitleSize={subtitleSize}
+          onSubtitleSizeChange={onSubtitleSizeChange}
+          onLoadExternalSubtitle={
+            window.cortexDl?.selectExternalSubtitle ? handleLoadExternalSubtitle : undefined
+          }
+          audioTracks={mediaInfo?.audioTracks}
+          activeAudioTrack={activeAudioTrack}
+          onAudioTrackChange={onAudioTrackChange}
+          equalizer={equalizer}
+          onEqualizerChange={onEqualizerChange}
+          equalizerDisabled={equalizerDisabled}
+          aspectRatio={aspectRatio}
+          onAspectRatioChange={onAspectRatioChange}
+          abLoop={abLoop}
+          onSetLoopA={onSetLoopA}
+          onSetLoopB={onSetLoopB}
+          onClearLoop={onClearLoop}
+          chapters={mediaInfo?.chapters}
+          repeatMode={repeatMode}
+          onCycleRepeat={onCycleRepeat}
+          hasPrevTrack={hasPrevTrack}
+          hasNextTrack={hasNextTrack}
+          onPrevTrack={onPrevTrack}
+          onNextTrack={onNextTrack}
+          onSkipBy={onSkipBy}
+          onScreenshot={onScreenshot}
+          onOpenExternal={onOpenExternal}
+          onMenuOpenChange={setExtraMenuOpen}
           togglePlay={togglePlay}
           onSeek={onSeek}
           onVolumeChange={onVolumeChange}
           toggleMute={toggleMute}
           onSpeedChange={onSpeedChange}
           toggleSettings={toggleSettings}
+          onCloseSettings={onCloseSettings}
           toggleFullscreen={isFloating ? undefined : toggleFullscreen}
           togglePiP={togglePiP}
           isFloating={isFloating}

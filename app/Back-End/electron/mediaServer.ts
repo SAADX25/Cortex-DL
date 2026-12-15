@@ -1,7 +1,6 @@
 // Token-protected loopback HTTP media server supporting byte-range streaming and embedded subtitle extraction
 import { app } from 'electron'
 import log from 'electron-log'
-import { spawn } from 'node:child_process'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { createReadStream, existsSync, promises as fsPromises } from 'node:fs'
 import http from 'node:http'
@@ -13,7 +12,14 @@ import { type DownloadManager } from './downloadManager'
 import { engineExecutionFailed, ensureEnginesReady } from './engines/engineManager'
 import { isLibraryMediaPath } from './ipc/mediaLibraryIpc'
 import { getBinaryPath } from './paths'
+import { spawnOwnedProcess } from './processTree'
 import { MediaRequestRegistry, parseMediaRange } from './services/mediaService'
+import {
+  buildLivePlaybackFfmpegArgs,
+  detectVideoHwEncoder,
+  runFullFfprobe,
+} from './services/playbackEngine'
+import { lowerProcessPriority } from './utils'
 
 const MEDIA_SERVER_PORT_BASE = Number(process.env.MEDIA_SERVER_PORT) || 3345
 const MEDIA_SERVER_PORT_MAX_TRIES = 10
@@ -28,6 +34,16 @@ const MIME_TYPES: Record<string, string> = {
   '.webm': 'video/webm',
   '.ogv': 'video/ogg',
   '.m4v': 'video/mp4',
+  '.flv': 'video/x-flv',
+  '.ts': 'video/mp2t',
+  '.m2ts': 'video/mp2t',
+  '.mts': 'video/mp2t',
+  '.wmv': 'video/x-ms-wmv',
+  '.3gp': 'video/3gpp',
+  '.mpg': 'video/mpeg',
+  '.mpeg': 'video/mpeg',
+  '.vob': 'video/mpeg',
+  '.mxf': 'application/mxf',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.m4a': 'audio/mp4',
@@ -36,6 +52,15 @@ const MIME_TYPES: Record<string, string> = {
   '.aac': 'audio/aac',
   '.opus': 'audio/opus',
   '.wma': 'audio/x-ms-wma',
+  '.aiff': 'audio/aiff',
+  '.aif': 'audio/aiff',
+  '.alac': 'audio/mp4',
+  '.ape': 'audio/x-ape',
+  '.wv': 'audio/x-wavpack',
+  '.mka': 'audio/x-matroska',
+  '.ac3': 'audio/ac3',
+  '.dts': 'audio/vnd.dts',
+  '.amr': 'audio/amr',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
@@ -44,7 +69,11 @@ const MIME_TYPES: Record<string, string> = {
   '.avif': 'image/avif',
   '.vtt': 'text/vtt',
   '.srt': 'text/plain',
+  '.ass': 'text/plain',
+  '.ssa': 'text/plain',
 }
+
+const STANDALONE_SUBTITLE_EXTS = new Set(['.srt', '.ass', '.ssa', '.vtt'])
 
 function isUnderRoot(target: string, root: string): boolean {
   const rel = path.relative(root, target)
@@ -77,6 +106,8 @@ export interface MediaStreamingServer {
   readyPromise: Promise<void>
   getPort: () => number
   isRunning: () => boolean
+  allowExternalSubtitle: (session: string, resolvedPath: string) => void
+  revokeSessionSubtitles: (session: string) => void
   start: () => void
   stop: () => Promise<void>
 }
@@ -87,6 +118,30 @@ export function createMediaStreamingServer(
   const token = randomBytes(32).toString('hex')
   const tokenBuffer = Buffer.from(token, 'utf8')
   const requests = new MediaRequestRegistry()
+  const externalSubtitlesBySession = new Map<string, Set<string>>()
+
+  const allowExternalSubtitle = (session: string, resolvedPath: string): void => {
+    if (!session || !resolvedPath) return
+    const key = process.platform === 'win32' ? resolvedPath.toLowerCase() : resolvedPath
+    let set = externalSubtitlesBySession.get(session)
+    if (!set) {
+      set = new Set<string>()
+      externalSubtitlesBySession.set(session, set)
+    }
+    if (set.size < 32) set.add(key)
+  }
+
+  const revokeSessionSubtitles = (session: string): void => {
+    externalSubtitlesBySession.delete(session)
+  }
+
+  const isAllowedExternalSubtitle = (session: string | null, resolvedPath: string): boolean => {
+    if (!session) return false
+    const set = externalSubtitlesBySession.get(session)
+    if (!set) return false
+    const key = process.platform === 'win32' ? resolvedPath.toLowerCase() : resolvedPath
+    return set.has(key)
+  }
 
   let port = MEDIA_SERVER_PORT_BASE
   let server: http.Server | null = null
@@ -157,8 +212,13 @@ export function createMediaStreamingServer(
     return roots
   }
 
-  const isServablePath = async (requestedPath: string, target: string): Promise<boolean> => {
+  const isServablePath = async (
+    requestedPath: string,
+    target: string,
+    playerSession: string | null,
+  ): Promise<boolean> => {
     const resolved = path.resolve(target)
+    if (isAllowedExternalSubtitle(playerSession, resolved)) return true
     const cachedRoots = await getMediaRoots(false)
     if (cachedRoots.some(root => isUnderRoot(resolved, root))) return true
     if (await isLibraryMediaPath(requestedPath, target)) return true
@@ -203,24 +263,35 @@ export function createMediaStreamingServer(
       return
     }
 
-    const child = spawn(
-      ffmpegPath,
-      [
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-i',
-        filePath,
-        '-map',
-        `0:${streamIndex}`,
-        '-c:s',
-        'webvtt',
-        '-f',
-        'webvtt',
-        'pipe:1',
-      ],
-      { windowsHide: true },
-    )
+    const isStandaloneSubtitle = STANDALONE_SUBTITLE_EXTS.has(path.extname(filePath).toLowerCase())
+    const ffmpegArgs = isStandaloneSubtitle
+      ? [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-i',
+          filePath,
+          '-c:s',
+          'webvtt',
+          '-f',
+          'webvtt',
+          'pipe:1',
+        ]
+      : [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-i',
+          filePath,
+          '-map',
+          `0:${streamIndex}`,
+          '-c:s',
+          'webvtt',
+          '-f',
+          'webvtt',
+          'pipe:1',
+        ]
+    const child = spawnOwnedProcess(ffmpegPath, ffmpegArgs, { windowsHide: true })
 
     let finished = false
     let untrack = () => {}
@@ -272,6 +343,132 @@ export function createMediaStreamingServer(
     res.on('close', finish)
     req.on('aborted', finish)
     untrack = requests.track(playerSession, 'subtitle', finish)
+  }
+
+  const streamLivePlayback = async (
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    filePath: string,
+    mode: 'remux' | 'transcode',
+    kind: 'video' | 'audio',
+    startSeconds: number,
+    audioTrackIndex: number,
+    copyAudio: boolean,
+    corsOrigin: string,
+    playerSession: string | null,
+  ): Promise<void> => {
+    await ensureEnginesReady(['ffmpeg'])
+    if (isRequestClosed(req, res, playerSession)) return
+
+    const ffmpegPath = getBinaryPath('ffmpeg')
+    if (!existsSync(ffmpegPath)) {
+      res.writeHead(503)
+      res.end('FFmpeg engine unavailable')
+      return
+    }
+
+    // Cancel any previous in-flight live remux/transcode for this session (e.g. rapid scrubbing).
+    requests.cancelSessionKind(playerSession, 'transcode')
+
+    let hwEncoder: string | null = null
+    let videoWidth: number | null = null
+    let videoHeight: number | null = null
+    if (kind === 'video' && mode === 'transcode') {
+      hwEncoder = await detectVideoHwEncoder().catch(() => null)
+      try {
+        const probe = await runFullFfprobe(filePath)
+        const vStream = probe.streams?.find(
+          s => s.codec_type === 'video' && !s.disposition?.attached_pic,
+        )
+        videoWidth = vStream?.width ?? null
+        videoHeight = vStream?.height ?? null
+      } catch {
+        // Proceed without cached dimensions.
+      }
+      if (isRequestClosed(req, res, playerSession)) return
+    }
+
+    const { args, contentType } = buildLivePlaybackFfmpegArgs({
+      filePath,
+      kind,
+      mode,
+      startSeconds,
+      audioTrackIndex,
+      copyAudio,
+      hwEncoder,
+      videoWidth,
+      videoHeight,
+    })
+
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Accept-Ranges': 'none',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': corsOrigin,
+    })
+
+    if (req.method === 'HEAD') {
+      res.end()
+      return
+    }
+
+    const child = spawnOwnedProcess(ffmpegPath, args, {
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    lowerProcessPriority(child)
+
+    let finished = false
+    let untrack = () => {}
+
+    const finish = () => {
+      if (finished) return
+      finished = true
+      res.off('close', finish)
+      req.off('aborted', finish)
+      try {
+        child.stdout?.unpipe(res)
+      } catch {
+        // Ignore unpipe race.
+      }
+      try {
+        child.kill('SIGKILL')
+      } catch {
+        // Process already exited.
+      }
+      untrack()
+      if (!res.writableEnded) res.end()
+    }
+
+    let stderrTail = ''
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderrTail = (stderrTail + chunk.toString()).slice(-8192)
+    })
+
+    child.stdout?.pipe(res)
+
+    child.on('error', err => {
+      engineExecutionFailed('ffmpeg', err)
+      log.error('[MediaServer] FFmpeg live playback error:', err)
+      finish()
+    })
+
+    child.on('close', code => {
+      if (!finished && code !== 0 && code !== null && stderrTail.trim()) {
+        log.warn(
+          `[MediaServer] FFmpeg live ${mode} exited ${code}${options.devServerUrl ? `: ${stderrTail.trim()}` : ''}`,
+        )
+      }
+      finished = true
+      untrack()
+      res.off('close', finish)
+      req.off('aborted', finish)
+      if (!res.writableEnded) res.end()
+    })
+
+    res.on('close', finish)
+    req.on('aborted', finish)
+    untrack = requests.track(playerSession, 'transcode', finish)
   }
 
   const pipeFileStream = (
@@ -398,7 +595,7 @@ export function createMediaStreamingServer(
       }
       if (isRequestClosed(req, res, playerSession)) return
 
-      if (!(await isServablePath(requestedPath, filePath))) {
+      if (!(await isServablePath(requestedPath, filePath, playerSession))) {
         if (!isRequestClosed(req, res, playerSession)) {
           res.writeHead(403)
           res.end('Forbidden path')
@@ -439,6 +636,29 @@ export function createMediaStreamingServer(
           res,
           filePath,
           urlObj.searchParams.get('streamIndex'),
+          corsOrigin,
+          playerSession,
+        )
+        return
+      }
+
+      const modeParam = urlObj.searchParams.get('mode')
+      if (modeParam === 'remux' || modeParam === 'transcode') {
+        const rawStart = Number(urlObj.searchParams.get('start') ?? '0')
+        const startSeconds = Number.isFinite(rawStart) && rawStart >= 0 ? rawStart : 0
+        const rawTrack = Number(urlObj.searchParams.get('audioTrack') ?? '0')
+        const audioTrackIndex = Number.isInteger(rawTrack) && rawTrack >= 0 ? rawTrack : 0
+        const kindParam = urlObj.searchParams.get('kind') === 'audio' ? 'audio' : 'video'
+        const copyAudio = urlObj.searchParams.get('copyAudio') === '1'
+        await streamLivePlayback(
+          req,
+          res,
+          filePath,
+          modeParam,
+          kindParam,
+          startSeconds,
+          audioTrackIndex,
+          copyAudio,
           corsOrigin,
           playerSession,
         )
@@ -562,6 +782,7 @@ export function createMediaStreamingServer(
   }
 
   const stop = async (): Promise<void> => {
+    externalSubtitlesBySession.clear()
     await requests.closeAll()
     const current = server
     if (!current) return
@@ -588,6 +809,8 @@ export function createMediaStreamingServer(
     readyPromise,
     getPort: () => port,
     isRunning: () => Boolean(server),
+    allowExternalSubtitle,
+    revokeSessionSubtitles,
     start,
     stop,
   }

@@ -314,6 +314,21 @@ contextBridge.exposeInMainWorld('cortexDl', {
   getMediaFps(filePath: string, session: string): Promise<number | null> {
     return ipcRenderer.invoke('cortexdl:get-media-fps', filePath, session)
   },
+  probePlayerMedia(
+    filePath: string,
+    session: string,
+    clientCaps?: import('../../Shared/types').PlayerClientCapabilities,
+  ): Promise<import('../../Shared/types').PlayerMediaInfo | null> {
+    return ipcRenderer.invoke('cortexdl:probe-player-media', filePath, session, clientCaps)
+  },
+  selectExternalSubtitle(
+    session: string,
+  ): Promise<import('../../Shared/types').PlayerSubtitleTrack | null> {
+    return invokeRendererSafe('cortexdl:select-external-subtitle', session)
+  },
+  savePlayerScreenshot(pngDataUrl: string, suggestedName: string): Promise<string> {
+    return invokeRendererSafe('cortexdl:save-player-screenshot', pngDataUrl, suggestedName)
+  },
   getDirectStreamUrl(url: string, previewSession?: string): Promise<string> {
     return invokeRendererSafe('cortexdl:get-direct-stream-url', url, previewSession)
   },

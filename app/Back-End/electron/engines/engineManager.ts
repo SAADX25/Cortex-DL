@@ -11,6 +11,7 @@ import { setPriority, constants as osConstants } from 'node:os'
 import log from 'electron-log'
 import lock from '../../../engines.lock.json'
 import { getBaselineDirectory, getBinaryPath, getBinDirectory } from '../paths'
+import { getProcessSupervisorPath } from '../processTree'
 
 export type EngineSpec = {
   name: string
@@ -76,9 +77,13 @@ export async function verifyEngine(
     const output = await new Promise<string>((resolve, reject) => {
       signal?.throwIfAborted()
       verificationMetrics.subprocesses++
+      const versionFlag =
+        spec.name === 'ffmpeg' || spec.name === 'ffprobe' ? '-version' : '--version'
+      const helper = process.platform === 'win32' ? getProcessSupervisorPath() : null
+      const useSupervisor = Boolean(helper && fs.existsSync(helper))
       const child = execFile(
-        file,
-        [spec.name === 'ffmpeg' || spec.name === 'ffprobe' ? '-version' : '--version'],
+        useSupervisor ? helper! : file,
+        useSupervisor ? [file, versionFlag] : [versionFlag],
         { signal, windowsHide: true, timeout: 10_000, maxBuffer: 64 * 1024 },
         (err, stdout) => (err ? reject(err) : resolve(stdout)),
       )

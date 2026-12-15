@@ -180,5 +180,57 @@ export type PlayerSubtitleTrack = {
   language: string
   filePath?: string
   isEmbedded?: boolean
+  isExternal?: boolean
   streamIndex?: number
+  format?: 'vtt' | 'srt' | 'ass' | 'ssa' | 'embedded'
+}
+
+export type PlaybackMode = 'direct' | 'remux' | 'transcode'
+
+export type PlayerAudioTrack = {
+  streamIndex: number
+  audioIndex: number
+  language: string
+  label: string
+  codec: string
+  channels: number
+  channelLayout?: string
+  sampleRate?: number
+  bitrate?: number
+  isDefault?: boolean
+}
+
+export type PlayerChapter = {
+  id: number
+  title: string
+  startSeconds: number
+  endSeconds: number
+}
+
+export type PlayerClientCapabilities = {
+  hevc?: boolean
+  av1?: boolean
+  vp9?: boolean
+  ac3?: boolean
+  eac3?: boolean
+}
+
+export type PlayerMediaInfo = {
+  container: string
+  duration: number | null
+  sizeBytes: number | null
+  bitrate: number | null
+  videoCodec: string | null
+  videoProfile: string | null
+  width: number | null
+  height: number | null
+  fps: number | null
+  pixelFormat: string | null
+  isHdr: boolean
+  audioTracks: PlayerAudioTrack[]
+  chapters: PlayerChapter[]
+  recommendedMode: PlaybackMode
+  needsAudioTranscode: boolean
+  needsVideoTranscode: boolean
+  hwEncoder: string | null
 }

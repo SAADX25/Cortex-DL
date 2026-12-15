@@ -1,5 +1,23 @@
 // Supported local media library extensions, types, and artwork eligibility rules.
-export const LIBRARY_VIDEO_EXTENSIONS = ['mp4', 'mkv', 'avi', 'mov', 'webm', 'ogv', 'm4v'] as const
+export const LIBRARY_VIDEO_EXTENSIONS = [
+  'mp4',
+  'mkv',
+  'avi',
+  'mov',
+  'webm',
+  'ogv',
+  'm4v',
+  'flv',
+  'ts',
+  'm2ts',
+  'mts',
+  'wmv',
+  '3gp',
+  'mpg',
+  'mpeg',
+  'vob',
+  'mxf',
+] as const
 export const LIBRARY_AUDIO_EXTENSIONS = [
   'mp3',
   'wav',
@@ -9,6 +27,15 @@ export const LIBRARY_AUDIO_EXTENSIONS = [
   'aac',
   'opus',
   'wma',
+  'aiff',
+  'aif',
+  'alac',
+  'ape',
+  'wv',
+  'mka',
+  'ac3',
+  'dts',
+  'amr',
 ] as const
 export const LIBRARY_EXTENSIONS = [...LIBRARY_VIDEO_EXTENSIONS, ...LIBRARY_AUDIO_EXTENSIONS]
 // Only containers FFmpeg can rewrite cleanly with attached cover art.

@@ -386,36 +386,40 @@
 }
 
 .dc-bar-fill.downloading.indeterminate {
-  background: repeating-linear-gradient(
-    -45deg,
-    #3b82f6 0px,
-    #3b82f6 10px,
-    #60a5fa 10px,
-    #60a5fa 20px
-  );
-  background-size: 28.28px 100%;
-  animation: dc-stripe-scroll 0.8s linear infinite;
+  background: rgba(59, 130, 246, 0.22);
 }
 
 .dc-bar-fill.merging.indeterminate,
 .dc-bar-fill.converting.indeterminate {
-  background: repeating-linear-gradient(
-    -45deg,
-    #7c3aed 0px,
-    #7c3aed 10px,
-    #a78bfa 10px,
-    #a78bfa 20px
-  );
-  background-size: 28.28px 100%;
-  animation: dc-stripe-scroll 1s linear infinite;
+  background: rgba(139, 92, 246, 0.22);
 }
 
-@keyframes dc-stripe-scroll {
+/* Use GPU-composited translateX instead of background-position so indeterminate bars never trigger main-thread paint. */
+.dc-bar-fill.indeterminate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  border-radius: inherit;
+  will-change: transform;
+  animation: dc-indeterminate-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dc-bar-fill.downloading.indeterminate::before {
+  background: linear-gradient(90deg, transparent, #3b82f6, #60a5fa, transparent);
+}
+
+.dc-bar-fill.merging.indeterminate::before,
+.dc-bar-fill.converting.indeterminate::before {
+  background: linear-gradient(90deg, transparent, #7c3aed, #a78bfa, transparent);
+}
+
+@keyframes dc-indeterminate-slide {
   0% {
-    background-position: 0 0;
+    transform: translateX(-110%);
   }
   100% {
-    background-position: 28.28px 0;
+    transform: translateX(330%);
   }
 }
 

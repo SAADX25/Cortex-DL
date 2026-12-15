@@ -1,41 +1,143 @@
-// IPC handlers for local media endpoint info, FPS probing, subtitle track discovery, and media diagnostics
-import { app, ipcMain } from 'electron'
+// IPC handlers for local media endpoint info, full media probing, subtitle track discovery, external subtitles, screenshots, and diagnostics
+import { app, dialog, ipcMain } from 'electron'
 import log from 'electron-log'
-import { spawn } from 'node:child_process'
 import { existsSync, lstatSync, promises as fsPromises } from 'node:fs'
 import path from 'node:path'
-import type { PlayerSubtitleTrack } from '../../../Shared/types'
+import { LIBRARY_EXTENSIONS, LIBRARY_VIDEO_EXTENSIONS } from '../../../Shared/mediaLibrary'
+import type { PlayerClientCapabilities, PlayerSubtitleTrack } from '../../../Shared/types'
 import { engineExecutionFailed, ensureEnginesReady } from '../engines/engineManager'
 import { getBinaryPath } from '../paths'
+import { spawnOwnedProcess } from '../processTree'
+import { probePlayerMedia } from '../services/playbackEngine'
 import type { IpcDependencies } from './handlers'
 
-const SUBTITLE_SOURCE_EXTENSIONS = new Set([
-  '.mp4',
-  '.mkv',
-  '.webm',
-  '.avi',
-  '.mov',
-  '.ogv',
-  '.m4v',
-  '.mp3',
-  '.m4a',
-  '.aac',
-  '.opus',
-  '.flac',
-  '.wav',
-  '.ogg',
-  '.wma',
+const SUBTITLE_SOURCE_EXTENSIONS = new Set<string>(
+  LIBRARY_EXTENSIONS.map(ext => `.${ext.toLowerCase()}`),
+)
+const VIDEO_SUBTITLE_PROBE_EXTENSIONS = new Set<string>(
+  LIBRARY_VIDEO_EXTENSIONS.map(ext => `.${ext.toLowerCase()}`),
+)
+const SIDECAR_SUBTITLE_EXTS = ['.vtt', '.srt', '.ass', '.ssa'] as const
+const BITMAP_SUBTITLE_CODECS = new Set([
+  'hdmv_pgs_subtitle',
+  'pgssub',
+  'dvd_subtitle',
+  'dvdsub',
+  'dvb_subtitle',
+  'dvbsub',
+  'xsub',
 ])
 
 export function registerMediaIpcHandlers(deps: IpcDependencies): void {
   const {
+    getWin,
     getMediaPort,
     getMediaToken,
     closeMediaSession,
+    allowExternalSubtitle,
     getMediaRequestStats,
     trackMediaProcess,
     isMediaSessionClosed,
   } = deps
+
+  ipcMain.handle(
+    'cortexdl:probe-player-media',
+    async (
+      _event,
+      filePath: string,
+      playerSession: string,
+      clientCaps?: PlayerClientCapabilities,
+    ) => {
+      if (isMediaSessionClosed(playerSession)) return null
+      const normalized = filePath ? path.normalize(filePath) : ''
+      if (!normalized || !existsSync(normalized)) return null
+      const controller = new AbortController()
+      const untrack = trackMediaProcess(playerSession, 'probe', () => controller.abort())
+      try {
+        if (isMediaSessionClosed(playerSession)) return null
+        const resolved = await fsPromises.realpath(normalized)
+        if (isMediaSessionClosed(playerSession)) return null
+        return await probePlayerMedia(resolved, clientCaps, controller.signal)
+      } catch (err) {
+        if (!isMediaSessionClosed(playerSession) && !controller.signal.aborted) {
+          log.warn('[MediaHandlers] Failed to probe player media:', err)
+        }
+        return null
+      } finally {
+        untrack()
+      }
+    },
+  )
+
+  ipcMain.handle(
+    'cortexdl:select-external-subtitle',
+    async (_event, playerSession: string): Promise<PlayerSubtitleTrack | null> => {
+      if (isMediaSessionClosed(playerSession)) return null
+      const win = getWin()
+      if (!win) return null
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Load Subtitle File',
+        properties: ['openFile'],
+        filters: [{ name: 'Subtitles', extensions: ['srt', 'vtt', 'ass', 'ssa'] }],
+      })
+      if (result.canceled || !result.filePaths.length) return null
+      const picked = path.normalize(result.filePaths[0])
+      const resolved = await fsPromises.realpath(picked)
+      const stat = await fsPromises.stat(resolved)
+      if (!stat.isFile()) return null
+      const ext = path.extname(resolved).toLowerCase()
+      if (!SIDECAR_SUBTITLE_EXTS.includes(ext as (typeof SIDECAR_SUBTITLE_EXTS)[number]))
+        return null
+      allowExternalSubtitle?.(playerSession, resolved)
+      const baseName = path.basename(resolved, ext)
+      return {
+        label: baseName,
+        language: 'und',
+        filePath: resolved,
+        isEmbedded: false,
+        isExternal: true,
+        format: ext.slice(1) as 'vtt' | 'srt' | 'ass' | 'ssa',
+      }
+    },
+  )
+
+  ipcMain.handle(
+    'cortexdl:save-player-screenshot',
+    async (_event, pngDataUrl: string, suggestedName: string): Promise<string> => {
+      const prefix = 'data:image/png;base64,'
+      if (!pngDataUrl.startsWith(prefix)) throw new Error('Invalid screenshot format')
+      const base64 = pngDataUrl.slice(prefix.length)
+      const buffer = Buffer.from(base64, 'base64')
+      // Verify PNG magic signature.
+      if (
+        buffer.length < 16 ||
+        buffer[0] !== 0x89 ||
+        buffer[1] !== 0x50 ||
+        buffer[2] !== 0x4e ||
+        buffer[3] !== 0x47
+      ) {
+        throw new Error('Invalid PNG image data')
+      }
+      const picturesDir = (() => {
+        try {
+          return app.getPath('pictures')
+        } catch {
+          return app.getPath('downloads')
+        }
+      })()
+      const outputDir = path.join(picturesDir, 'Cortex DL Screenshots')
+      await fsPromises.mkdir(outputDir, { recursive: true })
+      const safeStem =
+        suggestedName
+          .replace(/[/\\:*?"<>|]/g, '')
+          .trim()
+          .slice(0, 80) || 'screenshot'
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+      const filePath = path.join(outputDir, `${safeStem}-${stamp}.png`)
+      await fsPromises.writeFile(filePath, buffer)
+      return filePath
+    },
+  )
 
   ipcMain.handle(
     'cortexdl:get-media-fps',
@@ -103,14 +205,17 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
         const subtitles: PlayerSubtitleTrack[] = []
 
         for (const file of files) {
-          if (file.startsWith(baseName + '.') && (file.endsWith('.vtt') || file.endsWith('.srt'))) {
-            const namePart = file.slice(baseName.length, -path.extname(file).length)
+          const lower = file.toLowerCase()
+          const matchedExt = SIDECAR_SUBTITLE_EXTS.find(subExt => lower.endsWith(subExt))
+          if (file.startsWith(baseName + '.') && matchedExt) {
+            const namePart = file.slice(baseName.length, -matchedExt.length)
             const langCode = namePart.replace(/^\./, '') || 'Unknown'
             subtitles.push({
               label: langCode.toUpperCase(),
               language: langCode,
               filePath: path.join(dir, file),
               isEmbedded: false,
+              format: matchedExt.slice(1) as 'vtt' | 'srt' | 'ass' | 'ssa',
             })
           }
         }
@@ -118,14 +223,11 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
         try {
           await ensureEnginesReady(['ffprobe'])
           const ffprobePath = getBinaryPath('ffprobe')
-          if (
-            existsSync(ffprobePath) &&
-            ['.mp4', '.mkv', '.webm', '.mov', '.m4v'].includes(ext.toLowerCase())
-          ) {
+          if (existsSync(ffprobePath) && VIDEO_SUBTITLE_PROBE_EXTENSIONS.has(ext.toLowerCase())) {
             if (isMediaSessionClosed(playerSession)) return []
             const probeData = await new Promise<string>((resolve, reject) => {
               let output = ''
-              const p = spawn(
+              const p = spawnOwnedProcess(
                 ffprobePath,
                 [
                   '-v',
@@ -144,7 +246,7 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
               const timer = setTimeout(() => p.kill(), 15_000)
               timer.unref()
 
-              p.stdout.on('data', d => {
+              p.stdout?.on('data', d => {
                 output += d.toString()
                 if (output.length > 1024 * 1024) p.kill()
               })
@@ -165,6 +267,7 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
             const parsed = JSON.parse(probeData)
             if (parsed && Array.isArray(parsed.streams)) {
               for (const stream of parsed.streams) {
+                if (BITMAP_SUBTITLE_CODECS.has((stream.codec_name ?? '').toLowerCase())) continue
                 const langCode = stream.tags?.title || stream.tags?.language || 'Unknown'
                 const label =
                   stream.tags?.title ||
@@ -177,6 +280,7 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
                   language: langCode,
                   isEmbedded: true,
                   streamIndex: stream.index,
+                  format: 'embedded',
                 })
               }
             }

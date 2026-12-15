@@ -229,13 +229,17 @@ export async function finalizeDownload({
   }
 
   phase('validating')
-  const finalProbe = await probeMediaFile(
-    candidate,
-    child => {
-      attempt.child = child
-    },
-    attempt.abortController!.signal,
-  )
+  // Reuse the initial probe when no remux/convert/trim modified the candidate file.
+  const finalProbe =
+    candidate === source
+      ? probe
+      : await probeMediaFile(
+          candidate,
+          child => {
+            attempt.child = child
+          },
+          attempt.abortController!.signal,
+        )
   if (task.engine === 'ytdlp') {
     const summarize = (streams: typeof probe.streams) =>
       streams?.map(stream => ({

@@ -39,6 +39,7 @@ import { installFloatingPlayerWindow } from './floatingPlayer'
 import { mainWindowChrome } from './windowChrome'
 import { installMediaSessionHeaders } from './mediaCors'
 import { createMediaStreamingServer } from './mediaServer'
+import { warmProcessSupervisor } from './processTree'
 import { cleanupOrphanedVaultTempDirs } from './services/cookieVaultService'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -307,7 +308,11 @@ if (!gotTheLock) {
     getUpdateService: () => ensureUpdateService(),
     getMediaPort: () => mediaServer.getPort(),
     getMediaToken: () => mediaServer.token,
-    closeMediaSession: s => mediaServer.requests.closeSession(s),
+    closeMediaSession: s => {
+      mediaServer.revokeSessionSubtitles(s)
+      return mediaServer.requests.closeSession(s)
+    },
+    allowExternalSubtitle: (s, filePath) => mediaServer.allowExternalSubtitle(s, filePath),
     getMediaRequestStats: () => mediaServer.requests.snapshot(),
     trackMediaProcess: (s, kind, stop) =>
       mediaServer.requests.track(s, kind === 'probe' ? 'probe' : 'subtitle', stop),
@@ -365,7 +370,11 @@ if (!gotTheLock) {
         uiReady,
         async () => {
           const started = performance.now()
-          await Promise.all([downloads?.cleanupSettledFragments(), cleanupOrphanedVaultTempDirs()])
+          await Promise.all([
+            warmProcessSupervisor(),
+            downloads?.cleanupSettledFragments(),
+            cleanupOrphanedVaultTempDirs(),
+          ])
           startupDuration('fragmentCleanupMs', started)
         },
         error => log.error('[Fragment cleanup]', error),

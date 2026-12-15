@@ -2,12 +2,13 @@
 import fs, { mkdir, stat, rename, unlink, readdir, open } from 'node:fs/promises'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { type ChildProcess } from 'node:child_process'
 import { type LibraryArtworkInfo, type LibraryMediaItem } from '../../../Shared/mediaLibrary'
 import { createWriteStream } from 'node:fs'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { engineExecutionFailed } from '../engines/engineManager'
+import { spawnOwnedProcess } from '../processTree'
 import { killProcessTree, lowerProcessPriority } from '../utils'
 
 const MAX_IMAGE = 1024 * 1024
@@ -230,7 +231,7 @@ export class LibraryThumbnails {
     if (this.stopped) return Promise.resolve(null)
     return new Promise(resolve => {
       // Constrain ffmpeg memory and threads so decoding malformed media or large images can't spike resource usage.
-      const child = spawn(
+      const child = spawnOwnedProcess(
         binary,
         [
           '-nostdin',
@@ -268,7 +269,7 @@ export class LibraryThumbnails {
       this.children.add(child)
       const chunks: Buffer[] = []
       let size = 0
-      child.stdout.on('data', (chunk: Buffer) => {
+      child.stdout?.on('data', (chunk: Buffer) => {
         size += chunk.length
         if (size > MAX_IMAGE) child.kill()
         else chunks.push(chunk)
@@ -669,7 +670,7 @@ function runPreviewExtraction<T>(
 ): Promise<T> {
   if (options.isClosed?.()) return Promise.reject(new Error('Preview extraction cancelled'))
   return new Promise((resolve, reject) => {
-    const child = spawn(binary, args, {
+    const child = spawnOwnedProcess(binary, args, {
       windowsHide: true,
       detached: false,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },

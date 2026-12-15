@@ -221,6 +221,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .downloads-page *,
+  .downloads-page *::before,
   .downloads-page *::after {
     animation: none !important;
     transition: none !important;

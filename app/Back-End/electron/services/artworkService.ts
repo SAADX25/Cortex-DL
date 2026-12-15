@@ -3,9 +3,10 @@ import fs from 'node:fs/promises'
 import { constants } from 'node:fs'
 import path from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
-import { spawn, type ChildProcess, execFile } from 'node:child_process'
+import { type ChildProcess, execFile } from 'node:child_process'
 import { canEmbedLibraryArtwork } from '../../../Shared/mediaLibrary'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { spawnOwnedProcess } from '../processTree'
 
 type Probe = {
   format?: { duration?: string; tags?: Record<string, string> }
@@ -40,11 +41,14 @@ export class AudioArtwork {
   private run(binary: string, args: string[]): Promise<string> {
     if (this.stopped) return Promise.reject(new Error('MEDIA_LIBRARY_ARTWORK_WRITE_FAILED'))
     return new Promise((resolve, reject) => {
-      const child = spawn(binary, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+      const child = spawnOwnedProcess(binary, args, {
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
       this.children.add(child)
       let output = '',
         bytes = 0
-      child.stdout.on('data', (chunk: Buffer) => {
+      child.stdout?.on('data', (chunk: Buffer) => {
         bytes += chunk.length
         if (bytes > 1024 * 1024) child.kill()
         else output += chunk.toString()

@@ -10,9 +10,10 @@ import {
 } from '../types'
 import { ensureEnginesReady, engineExecutionFailed } from '../engines/engineManager'
 import { promises as fs } from 'node:fs'
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { type ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
 import { getBinaryPath } from '../paths'
+import { spawnOwnedProcess } from '../processTree'
 import { killProcessTree, lowerProcessPriority } from '../utils'
 import { flushLines } from '../progressParser'
 import { availableParallelism } from 'node:os'
@@ -462,7 +463,10 @@ async function runFfprobeJson(
   signal?: AbortSignal,
 ): Promise<unknown> {
   signal?.throwIfAborted()
-  const child = spawn(getBinaryPath('ffprobe'), args, { windowsHide: true, detached: false })
+  const child = spawnOwnedProcess(getBinaryPath('ffprobe'), args, {
+    windowsHide: true,
+    detached: false,
+  })
   lowerProcessPriority(child)
   child.on('error', error => engineExecutionFailed('ffprobe', error))
   track?.(child)
@@ -611,7 +615,7 @@ export async function runMediaProcess(
   const budget = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)))
   const decoderThreads = String(Math.max(1, Math.floor(budget / 3)))
   const encoderThreads = String(Math.max(1, budget - Number(decoderThreads)))
-  const proc = spawn(
+  const proc = spawnOwnedProcess(
     getBinaryPath('ffmpeg'),
     [
       '-y',
@@ -695,42 +699,45 @@ export async function runMediaProcess(
   }
 }
 
-// Run a fast container-level pass first, then decode 2s at the start and end to catch corrupt tail frames.
+// Validate container integrity plus first/last 2s decode in a single FFmpeg invocation
+// to avoid paying multi-second Windows AV/process startup overhead three separate times.
 export async function validateMediaOutput(
   file: string,
   task: DownloadTask,
   ctx: EngineContext,
   duration?: number,
 ): Promise<void> {
-  await runMediaProcess(
-    ['-xerror', '-i', file, '-map', '0:v?', '-map', '0:a?', '-c', 'copy', '-f', 'null', '-'],
-    task,
-    ctx,
-    duration,
-  )
-  const offsets = [0]
-  if (duration && Number.isFinite(duration) && duration > 4) offsets.push(duration - 2)
-  for (const offset of offsets) {
-    await runMediaProcess(
-      [
-        '-xerror',
-        ...(offset ? ['-ss', String(offset)] : []),
-        '-i',
-        file,
-        '-t',
-        '2',
-        '-map',
-        '0:v?',
-        '-map',
-        '0:a?',
-        '-f',
-        'null',
-        '-',
-      ],
-      task,
-      ctx,
-    )
-  }
+  const hasTail = Boolean(duration && Number.isFinite(duration) && duration > 4)
+  const args: string[] = [
+    '-xerror',
+    '-i',
+    file,
+    '-threads',
+    '1',
+    '-i',
+    file,
+    ...(hasTail ? ['-threads', '1', '-ss', String(duration! - 2), '-i', file] : []),
+    '-map',
+    '0:v?',
+    '-map',
+    '0:a?',
+    '-c',
+    'copy',
+    '-f',
+    'null',
+    '-',
+    '-map',
+    '1:v?',
+    '-map',
+    '1:a?',
+    '-t',
+    '2',
+    '-f',
+    'null',
+    '-',
+    ...(hasTail ? ['-map', '2:v?', '-map', '2:a?', '-t', '2', '-f', 'null', '-'] : []),
+  ]
+  await runMediaProcess(args, task, ctx, duration)
 }
 
 // Supports standard byte ranges (start-end, start-) and suffix ranges (-N), clamping the end to file size.
@@ -752,11 +759,13 @@ export function parseMediaRange(header: string, size: number): [number, number] 
   return [start, Math.min(requestedEnd, size - 1)]
 }
 
+export type MediaRequestKind = 'stream' | 'subtitle' | 'transcode' | 'probe'
+
 // Tracks in-flight media streams and ffmpeg/ffprobe children per UI session so closing a view cleans them up cleanly.
 export class MediaRequestRegistry {
   private readonly active = new Map<
     () => void,
-    { session: string | null; kind: 'stream' | 'subtitle' | 'probe' }
+    { session: string | null; kind: MediaRequestKind }
   >()
   private readonly closedSessions = new Set<string>()
   private readonly idleWaiters = new Set<{ session: string | null; resolve: () => void }>()
@@ -766,11 +775,7 @@ export class MediaRequestRegistry {
     return this.stopping || (session !== null && this.closedSessions.has(session))
   }
 
-  track(
-    session: string | null,
-    kind: 'stream' | 'subtitle' | 'probe',
-    stop: () => void,
-  ): () => void {
+  track(session: string | null, kind: MediaRequestKind, stop: () => void): () => void {
     if (this.isClosed(session)) {
       stop()
       return () => {}
@@ -779,6 +784,15 @@ export class MediaRequestRegistry {
     return () => {
       this.active.delete(stop)
       this.notifyIdle()
+    }
+  }
+
+  cancelSessionKind(session: string | null, kind: MediaRequestKind): void {
+    if (!session) return
+    for (const [stop, entry] of this.active) {
+      if (entry.session === session && entry.kind === kind) {
+        stop()
+      }
     }
   }
 
@@ -831,7 +845,9 @@ export class MediaRequestRegistry {
     const entries = [...this.active.values()]
     return {
       streams: entries.filter(entry => entry.kind === 'stream').length,
-      ffmpegProcesses: entries.filter(entry => entry.kind === 'subtitle').length,
+      ffmpegProcesses: entries.filter(
+        entry => entry.kind === 'subtitle' || entry.kind === 'transcode',
+      ).length,
       probeProcesses: entries.filter(entry => entry.kind === 'probe').length,
       sessions: new Set(entries.map(entry => entry.session).filter(Boolean)).size,
     }
