@@ -1063,23 +1063,62 @@
 }
 
 .library-drag-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  background: rgba(11, 20, 38, 0.94);
-  border: 2px dashed #38bdf8;
-  border-radius: 18px;
+  position: fixed;
+  top: var(--app-titlebar-height, 0px);
+  bottom: 0;
+  inset-inline-start: var(--sidebar-width, 260px);
+  inset-inline-end: 0;
+  z-index: 100;
+  background: rgba(5, 10, 20, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.library-drag-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  color: #7dd3fc;
+  text-align: center;
+  gap: 12px;
+  min-width: 320px;
+  max-width: 440px;
+  padding: 36px 44px;
+  border-radius: 18px;
+  border: 1.5px dashed rgba(56, 189, 248, 0.65);
+  background: linear-gradient(180deg, rgba(17, 25, 42, 0.98) 0%, rgba(11, 17, 30, 0.99) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px -12px rgba(2, 6, 23, 0.85),
+    0 0 0 1px rgba(56, 189, 248, 0.14);
 }
 
-.library-drag-overlay strong {
-  font-size: 21px;
+.library-drag-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(99, 102, 241, 0.18));
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #38bdf8;
+}
+
+.library-drag-card strong {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.library-drag-card > span:last-child {
+  font-size: 12px;
+  color: #94a3b8;
 }
 
 @media (max-width: 850px) {

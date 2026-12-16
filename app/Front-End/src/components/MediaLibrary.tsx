@@ -676,8 +676,13 @@ export default function MediaLibrary() {
       )}
       {dragging && (
         <div className="library-drag-overlay" aria-hidden="true">
-          <Upload size={42} />
-          <strong>{t.dropActive}</strong>
+          <div className="library-drag-card">
+            <span className="library-drag-icon">
+              <Upload size={30} />
+            </span>
+            <strong>{t.dropActive}</strong>
+            <span>{t.formats}</span>
+          </div>
         </div>
       )}
     </section>
