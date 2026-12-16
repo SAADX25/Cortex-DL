@@ -1,7 +1,17 @@
 // Filterable, searchable downloads queue with bulk history/file cleanup modal
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Trash2, DownloadCloud, Search, Plus, CheckCheck, AlertCircle } from 'lucide-react'
+import {
+  X,
+  Trash2,
+  ListX,
+  AlertTriangle,
+  DownloadCloud,
+  Search,
+  Plus,
+  CheckCheck,
+  AlertCircle,
+} from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useDownloadListSnapshot, useDownloadStore } from '../stores/downloadStore'
 import { useUIStore } from '../stores/useUIStore'
@@ -124,7 +134,6 @@ const DownloadList: React.FC = () => {
             <h1 className="dl-main-title">
               {dl.heading} <span className="dl-total-count">{totalCount}</span>
             </h1>
-            <p className="dl-subtitle-muted">{dl.subtitle}</p>
           </div>
         </div>
 
@@ -253,91 +262,65 @@ const DownloadList: React.FC = () => {
                 }}
               >
                 <motion.div
+                  className="modal-container dl-clear-modal"
+                  dir={lang === 'ar' ? 'rtl' : 'ltr'}
                   role="dialog"
                   aria-modal="true"
                   aria-label={dl.clearModalTitle}
-                  style={{
-                    backgroundColor: 'var(--bg-card)',
-                    padding: '2rem',
-                    borderRadius: '16px',
-                    maxWidth: '450px',
-                    width: '90%',
-                    boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    textAlign: lang === 'ar' ? 'right' : 'left',
-                  }}
-                  initial={{ opacity: 0, scale: 0.92, y: 16 }}
+                  initial={{ opacity: 0, scale: 0.94, y: 12 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.92, y: 16 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '1rem',
-                      flexDirection: lang === 'ar' ? 'row-reverse' : 'row',
-                    }}
-                  >
-                    <h2 style={{ margin: 0, color: '#f8fafc', fontSize: '1.4rem' }}>
-                      {dl.clearModalTitle}
-                    </h2>
+                  <div className="modal-header">
+                    <div className="modal-title-group">
+                      <div className="modal-icon warning" aria-hidden="true">
+                        <AlertTriangle size={19} />
+                      </div>
+                      <h2 className="modal-title">{dl.clearModalTitle}</h2>
+                    </div>
                     <button
+                      type="button"
+                      className="modal-close-btn"
                       onClick={() => setShowClearModal(false)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#94a3b8',
-                        cursor: 'pointer',
-                        padding: '4px',
-                        borderRadius: '6px',
-                      }}
                       aria-label="Close modal"
                     >
-                      <X size={20} />
+                      <X size={18} />
                     </button>
                   </div>
 
-                  <p
-                    style={{
-                      color: '#94a3b8',
-                      marginBottom: '2rem',
-                      lineHeight: 1.5,
-                      fontSize: '1rem',
-                    }}
-                  >
-                    {dl.clearModalDesc}
-                  </p>
+                  <div className="modal-body">
+                    <p className="modal-desc">{dl.clearModalDesc}</p>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <button
-                      className="dl-modal-option-btn primary"
-                      onClick={() => handleClearAll(false)}
-                      style={{ flexDirection: lang === 'ar' ? 'row-reverse' : 'row' }}
-                    >
-                      <div className="dl-modal-option-icon primary">
-                        <Trash2 size={20} />
-                      </div>
-                      <div>
-                        <h4>{dl.clearHistoryTitle}</h4>
-                        <p>{dl.clearHistoryDesc}</p>
-                      </div>
-                    </button>
+                    <div className="dl-clear-options">
+                      <button
+                        type="button"
+                        className="dl-modal-option-btn primary"
+                        onClick={() => handleClearAll(false)}
+                      >
+                        <div className="dl-modal-option-icon primary" aria-hidden="true">
+                          <ListX size={19} />
+                        </div>
+                        <div className="dl-modal-option-copy">
+                          <h4>{dl.clearHistoryTitle}</h4>
+                          <p>{dl.clearHistoryDesc}</p>
+                        </div>
+                      </button>
 
-                    <button
-                      className="dl-modal-option-btn danger"
-                      onClick={() => handleClearAll(true)}
-                      style={{ flexDirection: lang === 'ar' ? 'row-reverse' : 'row' }}
-                    >
-                      <div className="dl-modal-option-icon danger">
-                        <Trash2 size={20} />
-                      </div>
-                      <div>
-                        <h4>{dl.deleteFilesTitle}</h4>
-                        <p>{dl.deleteFilesDesc}</p>
-                      </div>
-                    </button>
+                      <button
+                        type="button"
+                        className="dl-modal-option-btn danger"
+                        onClick={() => handleClearAll(true)}
+                      >
+                        <div className="dl-modal-option-icon danger" aria-hidden="true">
+                          <AlertTriangle size={19} />
+                        </div>
+                        <div className="dl-modal-option-copy">
+                          <h4>{dl.deleteFilesTitle}</h4>
+                          <p>{dl.deleteFilesDesc}</p>
+                        </div>
+                      </button>
+                    </div>
                   </div>
                 </motion.div>
               </motion.div>

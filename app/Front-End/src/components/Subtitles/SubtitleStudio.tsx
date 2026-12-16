@@ -457,14 +457,9 @@ export default function SubtitleStudio() {
         <header className="ss-header">
           <div className="ss-header-copy">
             <h1>{t.title}</h1>
-            <p>{t.intro}</p>
           </div>
-          <div className="ss-header-actions">
-            <span className="ss-local">
-              <ShieldCheck size={15} />
-              {t.local}
-            </span>
-            {(source || state.id) && (
+          {(source || state.id) && (
+            <div className="ss-header-actions">
               <button
                 type="button"
                 className="ss-button ss-clear"
@@ -474,8 +469,8 @@ export default function SubtitleStudio() {
                 <Trash2 size={15} />
                 {t.clear}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </header>
 
         <div className="ss-card ss-source">

@@ -15,7 +15,6 @@ import {
   Loader2,
   Music2,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   Upload,
@@ -234,7 +233,7 @@ export default function MediaLibrary() {
       })
   }
   const pagination = (
-    <nav className="library-pagination top" aria-label={t.pages}>
+    <nav className="library-pagination bottom" aria-label={t.pages}>
       <label className="library-page-size">
         {t.perPage}
         <span className="library-select-wrap is-compact">
@@ -389,27 +388,13 @@ export default function MediaLibrary() {
       onDrop={drop}
     >
       <header className="library-header">
-        <div>
-          <div className="library-heading">
-            <span className="library-title-emblem" aria-hidden="true">
-              <Library size={18} />
-            </span>
-            <h2 id="library-title">{t.title}</h2>
-            <span className="library-count">{items.length}</span>
-          </div>
-          <p>{t.intro}</p>
+        <div className="library-heading">
+          <span className="library-title-emblem" aria-hidden="true">
+            <Library size={18} />
+          </span>
+          <h2 id="library-title">{t.title}</h2>
+          <span className="library-count">{items.length}</span>
         </div>
-        <button
-          className="library-add"
-          disabled={busy || (!loaded && (loading || !!error))}
-          onClick={() => {
-            setDropError('')
-            void importFiles()
-          }}
-        >
-          <Plus size={18} />
-          {busy ? <Loader2 size={16} className="spin" /> : t.add}
-        </button>
       </header>
 
       {(error || dropError) && (
@@ -538,13 +523,20 @@ export default function MediaLibrary() {
                     <ChevronDown size={15} className="library-select-chevron" aria-hidden="true" />
                   </span>
                   <button
-                    className="library-icon-button library-refresh"
-                    disabled={loading || busy}
-                    onClick={() => void refresh()}
-                    title={t.refresh}
-                    aria-label={t.refresh}
+                    className="library-add library-add-icon"
+                    disabled={busy || (!loaded && (loading || !!error))}
+                    onClick={() => {
+                      setDropError('')
+                      void importFiles()
+                    }}
+                    title={t.add}
+                    aria-label={t.add}
                   >
-                    <RefreshCw size={17} className={loading ? 'spin' : ''} />
+                    {busy ? (
+                      <Loader2 size={17} className="spin" />
+                    ) : (
+                      <Plus size={19} strokeWidth={2.4} />
+                    )}
                   </button>
                 </div>
                 <div className="library-filters" role="group" aria-label={t.title}>
@@ -569,108 +561,107 @@ export default function MediaLibrary() {
                       <span>{counts[kind]}</span>
                     </button>
                   ))}
-                  <span className="library-results" role="status">
-                    {visible.length} {t.count}
-                  </span>
                 </div>
-                {visible.length > 0 && pagination}
               </div>
               {visible.length ? (
-                <div className="library-list" ref={list}>
-                  {pageItems.map(item => (
-                    <article
-                      key={item.id}
-                      className={`library-card ${item.kind} ${item.availability !== 'available' ? 'is-unavailable' : ''}`}
-                    >
-                      <LibraryThumbnail
-                        item={item}
-                        active={activeTab === 'library'}
-                        disabled={busy}
-                        playLabel={t.play}
-                        onPlay={
-                          item.availability === 'available' ? () => void play(item.id) : undefined
-                        }
-                      />
-                      <div className="library-card-body">
-                        <div className="library-card-details">
-                          <div className="library-card-header">
-                            <h3 title={item.name} dir="auto">
-                              {item.name.replace(/\.[^.]+$/, '')}
-                            </h3>
-                            <span className="library-format">
-                              {item.name.split('.').pop()?.toUpperCase()}
-                            </span>
-                          </div>
-                          <p className="library-file-path" title={item.filePath} dir="auto">
-                            {item.filePath}
-                          </p>
-                          <div className="library-card-meta">
-                            <span className="library-size-pill" dir="ltr">
-                              {formatSize(item.size)}
-                            </span>
-                            <LibraryCoverSaved item={item} t={t} />
-                          </div>
-                          {item.availability !== 'available' && (
-                            <div className="library-unavailable">
-                              <AlertCircle size={14} />
-                              {item.availability === 'missing' ? t.missing : t.unreadable}
+                <>
+                  <div className="library-list" ref={list}>
+                    {pageItems.map(item => (
+                      <article
+                        key={item.id}
+                        className={`library-card ${item.kind} ${item.availability !== 'available' ? 'is-unavailable' : ''}`}
+                      >
+                        <LibraryThumbnail
+                          item={item}
+                          active={activeTab === 'library'}
+                          disabled={busy}
+                          playLabel={t.play}
+                          onPlay={
+                            item.availability === 'available' ? () => void play(item.id) : undefined
+                          }
+                        />
+                        <div className="library-card-body">
+                          <div className="library-card-details">
+                            <div className="library-card-header">
+                              <h3 title={item.name} dir="auto">
+                                {item.name.replace(/\.[^.]+$/, '')}
+                              </h3>
+                              <span className="library-format">
+                                {item.name.split('.').pop()?.toUpperCase()}
+                              </span>
                             </div>
-                          )}
-                          <ArtworkProgress itemId={item.id} />
-                        </div>
-                        <div className="library-card-actions">
-                          {item.availability !== 'available' && (
+                            <p className="library-file-path" title={item.filePath} dir="auto">
+                              {item.filePath}
+                            </p>
+                            <div className="library-card-meta">
+                              <span className="library-size-pill" dir="ltr">
+                                {formatSize(item.size)}
+                              </span>
+                              <LibraryCoverSaved item={item} t={t} />
+                            </div>
+                            {item.availability !== 'available' && (
+                              <div className="library-unavailable">
+                                <AlertCircle size={14} />
+                                {item.availability === 'missing' ? t.missing : t.unreadable}
+                              </div>
+                            )}
+                            <ArtworkProgress itemId={item.id} />
+                          </div>
+                          <div className="library-card-actions">
+                            {item.availability !== 'available' && (
+                              <button
+                                className="library-play library-locate"
+                                disabled={busy}
+                                onClick={() => void relocate(item.id)}
+                                aria-label={`${t.locate}: ${item.name}`}
+                              >
+                                <FolderOpen size={15} />
+                                {t.locate}
+                              </button>
+                            )}
                             <button
-                              className="library-play library-locate"
-                              disabled={busy}
-                              onClick={() => void relocate(item.id)}
-                              aria-label={`${t.locate}: ${item.name}`}
+                              className="library-icon-button library-folder"
+                              disabled={busy || item.availability !== 'available'}
+                              title={t.folder}
+                              aria-label={`${t.folder}: ${item.name}`}
+                              onClick={() =>
+                                void window.cortexDl
+                                  .openFolder(item.filePath)
+                                  .catch(() => setDropError(t.error))
+                              }
                             >
-                              <FolderOpen size={15} />
-                              {t.locate}
+                              <FolderOpen size={17} />
                             </button>
-                          )}
-                          <button
-                            className="library-icon-button library-folder"
-                            disabled={busy || item.availability !== 'available'}
-                            title={t.folder}
-                            aria-label={`${t.folder}: ${item.name}`}
-                            onClick={() =>
-                              void window.cortexDl
-                                .openFolder(item.filePath)
-                                .catch(() => setDropError(t.error))
-                            }
-                          >
-                            <FolderOpen size={17} />
-                          </button>
-                          <button
-                            type="button"
-                            className="library-subtitles-button"
-                            disabled={busy || item.availability !== 'available'}
-                            title={d.generateSubtitlesTitle}
-                            aria-label={`${d.subtitles}: ${item.name}`}
-                            onClick={() => openSubtitleStudio(item.filePath)}
-                          >
-                            <Captions size={15} />
-                            {d.subtitles}
-                          </button>
-                          {canEditLibraryArtwork(item) && (
-                            <LibraryCoverActions item={item} t={t} busy={busy} />
-                          )}
-                          <button
-                            className="library-icon-button library-remove"
-                            disabled={busy}
-                            title={t.remove}
-                            aria-label={`${t.remove}: ${item.name}`}
-                            onClick={() => requestRemove(item)}
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                            <button
+                              type="button"
+                              className="library-subtitles-button"
+                              disabled={busy || item.availability !== 'available'}
+                              title={d.generateSubtitlesTitle}
+                              aria-label={`${d.subtitles}: ${item.name}`}
+                              onClick={() => openSubtitleStudio(item.filePath)}
+                            >
+                              <Captions size={15} />
+                              {d.subtitles}
+                            </button>
+                            {canEditLibraryArtwork(item) && (
+                              <LibraryCoverActions item={item} t={t} busy={busy} />
+                            )}
+                            <button
+                              className="library-icon-button library-remove"
+                              disabled={busy}
+                              title={t.remove}
+                              aria-label={`${t.remove}: ${item.name}`}
+                              onClick={() => requestRemove(item)}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                      </article>
+                    ))}
+                  </div>
+                  {pagination}
+                </>
               ) : (
                 <div className="library-no-results">
                   <Search size={30} />

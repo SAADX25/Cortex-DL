@@ -851,9 +851,9 @@ suite('Library interface', test => {
           await win.loadFile(path.join(__dirname,'index.html'));await wait('!!document.querySelector(".nav-item:nth-child(3)")');
           await js('document.querySelector(".nav-item:nth-child(3)").click()');await wait('!document.querySelector(".library-loading")');
           assert.equal(await js('document.querySelectorAll(".library-card").length'),0);assert.equal(await js('!!document.querySelector(".library-drop")'),true);await capture('library-empty');
-          await js('window.fixture.canceled(true);document.querySelector(".library-header .library-add").click()');await delay(80);
+          await js('window.fixture.canceled(true);document.querySelector(".library-add").click()');await delay(80);
           assert.equal(await js('document.querySelectorAll(".library-card").length'),0,'Canceled file picker must not change the library');
-          await js('window.fixture.canceled(false);window.fixture.holdThumbnails();document.querySelector(".library-header .library-add").click()');await wait('document.querySelectorAll(".library-card").length===3');
+          await js('window.fixture.canceled(false);window.fixture.holdThumbnails();document.querySelector(".library-add").click()');await wait('document.querySelectorAll(".library-card").length===3');
           await wait('window.fixture.requests().thumbnails.length>0');
           assert.equal(await js('document.querySelectorAll(".library-thumbnail img").length'),0,'Cards must appear with placeholders before optional artwork resolves');
           assert.equal(await js('document.querySelector(".library-card .library-play").disabled'),false,'Background artwork must not disable playback');
@@ -942,7 +942,7 @@ suite('Library interface', test => {
           await wait('window.fixture.result().dropped.length===2');assert.deepEqual(await js('window.fixture.result().dropped'),['C:/Dropped/dropped.mp3','C:/Dropped/invalid.exe']);
           await wait('document.querySelector(".library-notice").textContent.includes("could not be added")');
           // A refresh that started before an import must never replace its newer snapshot.
-          await js('window.fixture.holdRefresh();window.fixture.refresh();document.querySelector(".library-header .library-add").click()');await delay(100);
+          await js('window.fixture.holdRefresh();window.fixture.refresh();document.querySelector(".library-toolbar .library-add").click()');await delay(100);
           await js('window.fixture.releaseRefresh()');await delay(100);assert.equal(await js('document.querySelectorAll(".library-card").length'),3);
           await js('window.fixture.failure(true);window.fixture.refresh()');await wait('!!document.querySelector(".library-notice.is-error")');
           assert.match(await js('document.querySelector(".library-notice.is-error").textContent'),/saved library/);
@@ -953,10 +953,10 @@ suite('Library interface', test => {
           await selectSize(8);await wait('document.querySelectorAll(".library-card").length===8');
           const assertSticky=async(offset=600)=>{
             await js('document.querySelector(".main-content").scrollTop='+offset);await delay(100);
-            const bounds=await js('(()=>{const content=document.querySelector(".main-content"),viewport=content.getBoundingClientRect(),controls=document.querySelector(".library-controls").getBoundingClientRect();return {scroll:content.scrollTop,top:controls.top,viewportTop:viewport.top,bottom:controls.bottom,viewportBottom:viewport.bottom,visible:Array.from(document.querySelectorAll(".library-search,.library-filters,.library-pagination")).every(node=>{const r=node.getBoundingClientRect();return r.top>=viewport.top&&r.bottom<=viewport.bottom})}})()');
+            const bounds=await js('(()=>{const content=document.querySelector(".main-content"),viewport=content.getBoundingClientRect(),controls=document.querySelector(".library-controls").getBoundingClientRect();return {scroll:content.scrollTop,top:controls.top,viewportTop:viewport.top,bottom:controls.bottom,viewportBottom:viewport.bottom,visible:Array.from(document.querySelectorAll(".library-search,.library-filters")).every(node=>{const r=node.getBoundingClientRect();return r.top>=viewport.top&&r.bottom<=viewport.bottom})}})()');
             assert.ok(bounds.scroll>100,'The media list must actually scroll');
             assert.ok(Math.abs(bounds.top-bounds.viewportTop)<1,'Controls must remain pinned at the top: '+JSON.stringify(bounds));
-            assert.ok(bounds.visible,'Search, filters and pagination must remain visible while scrolling');
+            assert.ok(bounds.visible,'Search and filters must remain visible while scrolling');
           };
           await assertSticky();await capture('library-sticky-scrolled');await assertSticky(100000);
           await search('Evening');await wait('document.querySelectorAll(".library-card").length===1');
@@ -966,18 +966,18 @@ suite('Library interface', test => {
           await js('document.querySelector(".library-page-next").click()');await wait('document.querySelectorAll(".library-card").length===1');await delay(300);
           assert.ok(await js('(()=>{const card=document.querySelector(".library-card").getBoundingClientRect(),controls=document.querySelector(".library-controls").getBoundingClientRect();return card.top>=controls.bottom-1&&card.top<innerHeight})()'),'Changing pages must reveal the new first file below the controls');
           await selectSize(2);await wait('document.querySelectorAll(".library-card").length===2');
-          assert.equal(await js('document.querySelector(".library-pagination.top .library-page-number").textContent'),'Page 1 of 5');
-          assert.equal(await js('document.querySelector(".library-pagination.top .library-page-previous").disabled'),true);
+          assert.equal(await js('document.querySelector(".library-pagination .library-page-number").textContent'),'Page 1 of 5');
+          assert.equal(await js('document.querySelector(".library-pagination .library-page-previous").disabled'),true);
           const firstPage=await js('Array.from(document.querySelectorAll(".library-card h3")).map(item=>item.textContent)');
-          await js('document.querySelector(".library-pagination.top .library-page-next").click()');await wait('document.querySelector(".library-pagination.top .library-page-number").textContent.includes("2 of 5")');
+          await js('document.querySelector(".library-pagination .library-page-next").click()');await wait('document.querySelector(".library-pagination .library-page-number").textContent.includes("2 of 5")');
           assert.notDeepEqual(await js('Array.from(document.querySelectorAll(".library-card h3")).map(item=>item.textContent)'),firstPage);
           await search('Evening');await wait('document.querySelectorAll(".library-card").length===1');
           assert.equal(await js('document.querySelector(".library-page-number").textContent'),'Page 1 of 1');
           await search('');await wait('document.querySelectorAll(".library-card").length===2');
-          for(let i=0;i<4;i++){await js('document.querySelector(".library-pagination.top .library-page-next").click()');await delay(40)}
+          for(let i=0;i<4;i++){await js('document.querySelector(".library-pagination .library-page-next").click()');await delay(40)}
           await wait('document.querySelector(".library-page-number").textContent.includes("5 of 5")');
           assert.equal(await js('document.querySelectorAll(".library-card").length'),1);
-          assert.equal(await js('document.querySelector(".library-pagination.top .library-page-next").disabled'),true);
+          assert.equal(await js('document.querySelector(".library-pagination .library-page-next").disabled'),true);
           await js('document.querySelector(".library-remove").click()');await wait('!!document.querySelector("[role=dialog]")');
           await js('document.querySelector(".modal-footer button:last-child").click()');await wait('document.querySelector(".library-page-number").textContent.includes("4 of 4")');
           assert.equal(await js('document.querySelectorAll(".library-card").length'),2,'Removing the last item of a page must clamp to the remaining last page');

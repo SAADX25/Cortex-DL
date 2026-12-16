@@ -123,6 +123,14 @@
   transform: translateY(-1px);
 }
 
+.library-add.library-add-icon {
+  width: 43px;
+  height: 43px;
+  min-height: 43px;
+  padding: 0;
+  border-radius: 11px;
+}
+
 .library-drop {
   padding: 48px 28px;
   border: 1.5px dashed rgba(99, 102, 241, 0.36);
@@ -194,10 +202,11 @@
 .library-controls {
   position: sticky;
   top: calc(var(--main-pad-y, 1.5rem) * -1);
-  z-index: 3;
-  padding: 12px 0 14px;
-  margin-top: -12px;
-  background: rgba(11, 17, 32, 0.96);
+  z-index: 10;
+  padding: 14px var(--main-pad-x, 1.5rem) 14px;
+  margin: -14px calc(var(--main-pad-x, 1.5rem) * -1) 14px;
+  background: #0b1120;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
 }
 
 .library-toolbar {
@@ -373,30 +382,13 @@
   border-color: rgba(253, 224, 71, 0.72);
 }
 
-.library-refresh {
-  width: 43px;
-  height: 43px;
-  border-radius: 11px;
-  color: #7dd3fc;
-  border-color: rgba(56, 189, 248, 0.26);
-  background: linear-gradient(180deg, rgba(14, 165, 233, 0.14) 0%, rgba(14, 165, 233, 0.06) 100%);
-}
-
-.library-refresh:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(14, 165, 233, 0.24) 0%, rgba(14, 165, 233, 0.12) 100%);
-  border-color: rgba(56, 189, 248, 0.52);
-  color: #e0f2fe;
-}
-
 /* Color-coded media filter pills */
 .library-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 9px;
-  padding: 14px 0;
-  margin-bottom: 12px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.11);
+  padding: 12px 0 0;
 }
 
 .library-filters > button {
@@ -512,23 +504,16 @@
   color: #ffffff;
 }
 
-.library-results {
-  margin-inline-start: auto;
-  color: #8ea4bf;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-}
-
 .library-pagination {
   display: flex;
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  margin-block: 0;
+  margin-top: 16px;
+  padding: 11px 16px;
+  background: rgba(13, 21, 36, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 12px;
   color: #8fa4bf;
   font-size: 11.5px;
 }
@@ -1121,10 +1106,6 @@
   .library-header {
     flex-direction: column;
   }
-  .library-results {
-    width: 100%;
-    margin-inline-start: 0;
-  }
   .library-notice {
     flex-wrap: wrap;
   }
@@ -1190,9 +1171,5 @@
     font-size: 11px;
     gap: 5px;
     padding: 7px 9px;
-  }
-  .library-results {
-    width: 100%;
-    margin-inline-start: 0;
   }
 }
