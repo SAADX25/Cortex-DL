@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react'
 import {
   Captions,
   CheckCircle2,
+  ChevronDown,
   ClipboardCopy,
   Download,
   Film,
@@ -278,19 +279,24 @@ export const SubtitleReviewPanel: React.FC<SubtitleReviewPanelProps> = ({
             <span>{t.retranslateLabel}</span>
           </div>
           <div className="ss-retranslate-controls">
-            <select
-              aria-label={t.retranslateLabel}
-              value={retranslateTarget}
-              disabled={pending}
-              onChange={e => setRetranslateTarget(e.target.value as SubtitleLanguage | 'original')}
-            >
-              <option value="original">{t.original}</option>
-              {Object.entries(SUBTITLE_LANGUAGES).map(([code, name]) => (
-                <option key={code} value={code}>
-                  {languageName(code, name)}
-                </option>
-              ))}
-            </select>
+            <span className="ss-select-wrap ss-retranslate-select-wrap">
+              <select
+                aria-label={t.retranslateLabel}
+                value={retranslateTarget}
+                disabled={pending}
+                onChange={e =>
+                  setRetranslateTarget(e.target.value as SubtitleLanguage | 'original')
+                }
+              >
+                <option value="original">{t.original}</option>
+                {Object.entries(SUBTITLE_LANGUAGES).map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {languageName(code, name)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} className="ss-select-chevron" aria-hidden="true" />
+            </span>
             <button
               type="button"
               className="ss-button ss-retranslate-btn"

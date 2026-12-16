@@ -2,13 +2,13 @@
 
 .dl-header-pro {
   position: sticky;
-  top: -2rem;
+  top: calc(var(--main-pad-y, 1.5rem) * -1);
   z-index: 50;
   background: rgba(11, 17, 32, 0.85);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   padding: 1.5rem 0 1rem 0;
-  margin-top: -2rem;
+  margin-top: calc(var(--main-pad-y, 1.5rem) * -1);
   margin-bottom: 2rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;

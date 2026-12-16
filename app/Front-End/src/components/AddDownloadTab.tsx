@@ -11,6 +11,9 @@ import {
   KeyRound,
   Upload,
   ExternalLink,
+  ArrowDownToLine,
+  ListPlus,
+  ChevronDown,
 } from 'lucide-react'
 import { GET_COOKIES_EXTENSION_URL } from '../../../Shared/cookieVault'
 import { CookiesVaultModal } from './CookiesVaultCard'
@@ -405,35 +408,42 @@ const AddDownloadTab: React.FC = () => {
                           <span />
                         </div>
                       ) : (
-                        <select
-                          className="quality-select"
-                          value={selectedQuality}
-                          onChange={e => {
-                            setSelectedQuality(e.target.value)
-                            setSelectedYtdlpFormatId(e.target.value || null)
-                          }}
-                        >
-                          <option value="">
-                            {t.quality_best || 'Best Auto'}
-                            {availableVideoQualities?.[0]
-                              ? ` (${availableVideoQualities[0].height}p)`
-                              : ''}
-                          </option>
-                          {availableVideoQualities && availableVideoQualities.length > 0
-                            ? availableVideoQualities.map(q => (
-                                <option key={`${q.height}p`} value={`${q.height}p`}>
-                                  {q.height}p {q.fps > 0 ? `(${q.fps}fps)` : ''}
-                                </option>
-                              ))
-                            : analyzeResult?.kind !== 'ytdlp' && (
-                                <>
-                                  <option value="2160p">{t.quality_4k || '4K'}</option>
-                                  <option value="1440p">{t.quality_2k || '2K'}</option>
-                                  <option value="1080p">{t.quality_1080p || '1080p'}</option>
-                                  <option value="720p">{t.quality_720p || '720p'}</option>
-                                </>
-                              )}
-                        </select>
+                        <span className="quality-select-wrap">
+                          <select
+                            className="quality-select"
+                            value={selectedQuality}
+                            onChange={e => {
+                              setSelectedQuality(e.target.value)
+                              setSelectedYtdlpFormatId(e.target.value || null)
+                            }}
+                          >
+                            <option value="">
+                              {t.quality_best || 'Best Auto'}
+                              {availableVideoQualities?.[0]
+                                ? ` (${availableVideoQualities[0].height}p)`
+                                : ''}
+                            </option>
+                            {availableVideoQualities && availableVideoQualities.length > 0
+                              ? availableVideoQualities.map(q => (
+                                  <option key={`${q.height}p`} value={`${q.height}p`}>
+                                    {q.height}p {q.fps > 0 ? `(${q.fps}fps)` : ''}
+                                  </option>
+                                ))
+                              : analyzeResult?.kind !== 'ytdlp' && (
+                                  <>
+                                    <option value="2160p">{t.quality_4k || '4K'}</option>
+                                    <option value="1440p">{t.quality_2k || '2K'}</option>
+                                    <option value="1080p">{t.quality_1080p || '1080p'}</option>
+                                    <option value="720p">{t.quality_720p || '720p'}</option>
+                                  </>
+                                )}
+                          </select>
+                          <ChevronDown
+                            size={15}
+                            className="quality-select-chevron"
+                            aria-hidden="true"
+                          />
+                        </span>
                       )}
                     </div>
                   )}
@@ -511,113 +521,95 @@ const AddDownloadTab: React.FC = () => {
                 {analyzeResult.kind === 'hls-master' && (
                   <div className="option-box">
                     <label className="option-label">{t.quality_label}</label>
-                    <select
-                      className="quality-select"
-                      value={selectedVariantUrl ?? ''}
-                      onChange={e => setSelectedVariantUrl(e.target.value)}
-                    >
-                      {analyzeResult.variants.map((v: any) => (
-                        <option value={v.url} key={v.url}>
-                          {variantLabel(v, lang)}
-                        </option>
-                      ))}
-                    </select>
+                    <span className="quality-select-wrap">
+                      <select
+                        className="quality-select"
+                        value={selectedVariantUrl ?? ''}
+                        onChange={e => setSelectedVariantUrl(e.target.value)}
+                      >
+                        {analyzeResult.variants.map((v: any) => (
+                          <option value={v.url} key={v.url}>
+                            {variantLabel(v, lang)}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        className="quality-select-chevron"
+                        aria-hidden="true"
+                      />
+                    </span>
                   </div>
                 )}
               </div>
 
-              <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
-                <button
-                  className="download-main-btn-large"
-                  style={{
-                    flex: 1,
-                    opacity:
-                      analyzeResult?.kind === 'playlist' &&
-                      (analyzeResult.items.filter((i: any) => i.selected).length >
-                        MAX_BATCH_ITEMS ||
-                        analyzeResult.items.filter((i: any) => i.selected).length === 0)
-                        ? 0.4
-                        : 1,
-                    cursor:
-                      analyzeResult?.kind === 'playlist' &&
-                      (analyzeResult.items.filter((i: any) => i.selected).length >
-                        MAX_BATCH_ITEMS ||
-                        analyzeResult.items.filter((i: any) => i.selected).length === 0)
-                        ? 'not-allowed'
-                        : 'pointer',
-                  }}
-                  onClick={onDownloadNow}
-                  disabled={
-                    analyzeResult?.kind === 'playlist' &&
-                    (analyzeResult.items.filter((i: any) => i.selected).length > MAX_BATCH_ITEMS ||
-                      analyzeResult.items.filter((i: any) => i.selected).length === 0)
-                  }
-                >
-                  {t.start_download}
-                </button>
-                <button
-                  style={{
-                    flex: 1,
-                    padding: '14px 20px',
-                    borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.05)',
-                    color: '#d1d5db',
-                    fontWeight: 600,
-                    fontSize: 15,
-                    cursor:
-                      batchItems.length >= MAX_BATCH_ITEMS ||
-                      (analyzeResult?.kind === 'playlist' &&
-                        (analyzeResult.items.filter((i: any) => i.selected).length >
-                          MAX_BATCH_ITEMS ||
-                          analyzeResult.items.filter((i: any) => i.selected).length === 0))
-                        ? 'not-allowed'
-                        : 'pointer',
-                    opacity:
-                      batchItems.length >= MAX_BATCH_ITEMS ||
-                      (analyzeResult?.kind === 'playlist' &&
-                        (analyzeResult.items.filter((i: any) => i.selected).length >
-                          MAX_BATCH_ITEMS ||
-                          analyzeResult.items.filter((i: any) => i.selected).length === 0))
-                        ? 0.4
-                        : 1,
-                    transition: 'background 0.2s',
-                  }}
-                  onClick={onAddToList}
-                  disabled={
-                    batchItems.length >= MAX_BATCH_ITEMS ||
-                    (analyzeResult?.kind === 'playlist' &&
-                      (analyzeResult.items.filter((i: any) => i.selected).length >
-                        MAX_BATCH_ITEMS ||
-                        analyzeResult.items.filter((i: any) => i.selected).length === 0))
-                  }
-                  onMouseEnter={e => {
-                    if (!(
-                      batchItems.length >= MAX_BATCH_ITEMS ||
-                      (analyzeResult?.kind === 'playlist' &&
-                        (analyzeResult.items.filter((i: any) => i.selected).length >
-                          MAX_BATCH_ITEMS ||
-                          analyzeResult.items.filter((i: any) => i.selected).length === 0))
-                    ))
-                      e.currentTarget.style.background = 'rgba(255,255,255,0.1)'
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.05)'
-                  }}
-                >
-                  {t.add_to_batch}
-                </button>
-              </div>
+              {(() => {
+                const playlistCount =
+                  analyzeResult?.kind === 'playlist'
+                    ? analyzeResult.items.filter((i: any) => i.selected).length
+                    : null
+                const playlistInvalid =
+                  playlistCount !== null && (playlistCount > MAX_BATCH_ITEMS || playlistCount === 0)
+                const downloadDisabled = playlistInvalid
+                const batchDisabled = batchItems.length >= MAX_BATCH_ITEMS || playlistInvalid
+
+                return (
+                  <div className="download-actions-deck">
+                    <motion.button
+                      type="button"
+                      className="download-main-btn-large action-btn-primary"
+                      onClick={onDownloadNow}
+                      disabled={downloadDisabled}
+                      whileHover={downloadDisabled ? undefined : { y: -2, scale: 1.008 }}
+                      whileTap={downloadDisabled ? undefined : { scale: 0.982, y: 0 }}
+                      transition={{ type: 'spring', stiffness: 440, damping: 24 }}
+                    >
+                      <span className="action-btn-icon" aria-hidden="true">
+                        <ArrowDownToLine size={18} />
+                      </span>
+                      <span>{t.start_download}</span>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      className="action-btn-batch"
+                      onClick={onAddToList}
+                      disabled={batchDisabled}
+                      whileHover={batchDisabled ? undefined : { y: -2, scale: 1.008 }}
+                      whileTap={batchDisabled ? undefined : { scale: 0.982, y: 0 }}
+                      transition={{ type: 'spring', stiffness: 440, damping: 24 }}
+                    >
+                      <span className="action-btn-batch-icon" aria-hidden="true">
+                        <ListPlus size={18} />
+                      </span>
+                      <span>{t.add_to_batch}</span>
+                      {batchItems.length > 0 && (
+                        <motion.span
+                          key={batchItems.length}
+                          className="action-btn-count"
+                          dir="ltr"
+                          initial={{ scale: 0.5, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                        >
+                          {batchItems.length}
+                        </motion.span>
+                      )}
+                    </motion.button>
+                  </div>
+                )
+              })()}
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto pr-2">
-            <BatchListView
-              batchItems={batchItems}
-              setBatchItems={setBatchItems}
-              SmartImage={SmartImage}
-            />
-          </div>
+          <BatchListView
+            batchItems={batchItems}
+            setBatchItems={setBatchItems}
+            SmartImage={SmartImage}
+            maxBatchItems={MAX_BATCH_ITEMS}
+            lang={lang}
+            onStartBatchDownload={onStartBatchDownload}
+          />
         </div>
 
         {globalError ? (
@@ -656,53 +648,6 @@ const AddDownloadTab: React.FC = () => {
         onClose={() => setIsCookiesModalOpen(false)}
         onImported={reanalyzeIfUrlPresent}
       />
-
-      {batchItems.length > 0 && (
-        <div className="w-full mt-auto pt-4 flex-none">
-          <div className="w-full max-w-full mx-auto px-2">
-            {(() => {
-              const isBatchProcessing = batchItems.some(b => b.status === 'processing')
-              const errorCount = batchItems.filter(b => b.status === 'error').length
-              return (
-                <button
-                  className="download-main-btn-large fade-in w-full"
-                  onClick={onStartBatchDownload}
-                  disabled={batchItems.length === 0 || isBatchProcessing}
-                  style={{ opacity: isBatchProcessing ? 0.7 : 1, position: 'relative' }}
-                >
-                  {isBatchProcessing ? (
-                    <span
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <div
-                        className="spinner-sm"
-                        style={{ width: 16, height: 16, borderWidth: 2 }}
-                      ></div>
-                      {t.processing_batch}
-                    </span>
-                  ) : errorCount > 0 ? (
-                    formatMessage(t.retry_failed_batch, {
-                      failed: errorCount,
-                      count: batchItems.length,
-                      max: MAX_BATCH_ITEMS,
-                    })
-                  ) : (
-                    formatMessage(t.start_batch_download, {
-                      count: batchItems.length,
-                      max: MAX_BATCH_ITEMS,
-                    })
-                  )}
-                </button>
-              )
-            })()}
-          </div>
-        </div>
-      )}
 
       <QuickAccessBar onOpenExternal={onOpenExternal} />
     </div>

@@ -152,7 +152,7 @@ declare global {
         callback: (update: {
           id: string
           stage: string
-          data: { title?: string; dislikes?: number }
+          data: { title?: string; dislikes?: number; thumbnail?: string }
         }) => void,
       ) => () => void
       analyzeUrl: (url: string, id?: string) => Promise<AnalyzeResult>

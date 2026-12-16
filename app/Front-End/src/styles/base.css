@@ -81,20 +81,21 @@ body {
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-sidebar);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--bg-card);
-  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: rgba(148, 163, 184, 0.42);
 }
 
 .app-container {
@@ -110,9 +111,13 @@ body {
 }
 
 .main-content {
+  --main-pad-y: 1.5rem;
+  --main-pad-x: 1.5rem;
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
-  padding: 2rem 3rem;
+  overflow-x: hidden;
+  padding: var(--main-pad-y) var(--main-pad-x);
   background: transparent;
   position: relative;
   z-index: 1;
@@ -142,7 +147,7 @@ body {
 
 .tab-content {
   width: 100%;
-  max-width: 1000px;
+  max-width: none;
   margin: 0 auto;
 }
 
@@ -151,8 +156,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding-top: 2rem;
-  max-width: 800px;
+  padding-top: 1.5rem;
+  max-width: 960px;
   margin: 0 auto;
 }
 

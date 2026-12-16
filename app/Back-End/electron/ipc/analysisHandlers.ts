@@ -15,6 +15,7 @@ import {
 import { analyzeUrlForHls } from '../hls'
 import {
   analyzePlatformUrl,
+  fetchKickLiveThumbnail,
   fetchYouTubeDislikes,
   fetchYouTubeOembedPreview,
   getPlatformDirectStreamUrl,
@@ -117,6 +118,15 @@ export function registerAnalysisIpcHandlers(deps: IpcDependencies): void {
           send('enrichment', { dislikes }),
         )
         if (dislikesTask) enrichment.push(dislikesTask)
+        if (!result.thumbnail) {
+          const kickThumbTask = fetchKickLiveThumbnail(
+            url,
+            result.formats,
+            controller.signal,
+            thumbnail => send('enrichment', { thumbnail }),
+          )
+          if (kickThumbTask) enrichment.push(kickThumbTask)
+        }
       }
       return result.kind === 'unknown' ? hlsResult : result
     } catch (error) {

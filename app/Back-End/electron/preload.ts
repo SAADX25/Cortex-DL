@@ -147,7 +147,7 @@ contextBridge.exposeInMainWorld('cortexDl', {
     callback: (update: {
       id: string
       stage: string
-      data: { title?: string; dislikes?: number }
+      data: { title?: string; dislikes?: number; thumbnail?: string }
     }) => void,
   ) {
     const listener = (_event: unknown, update: Parameters<typeof callback>[0]) => callback(update)

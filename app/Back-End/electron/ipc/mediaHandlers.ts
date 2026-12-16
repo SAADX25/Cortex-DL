@@ -222,7 +222,9 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
             const rawTag = namePart.replace(/^\./, '')
             const langCode = rawTag.split('.')[0] || 'und'
             const fmt = matchedExt.slice(1) as 'vtt' | 'srt' | 'ass' | 'ssa' | 'lrc'
-            const label = rawTag ? `${rawTag.toUpperCase()} (${fmt.toUpperCase()})` : fmt.toUpperCase()
+            const label = rawTag
+              ? `${rawTag.toUpperCase()} (${fmt.toUpperCase()})`
+              : fmt.toUpperCase()
             subtitles.push({
               label,
               language: langCode,
@@ -238,8 +240,8 @@ export function registerMediaIpcHandlers(deps: IpcDependencies): void {
         const isVideo = VIDEO_SUBTITLE_PROBE_EXTENSIONS.has(ext.toLowerCase())
         const rank = (fmt?: string) =>
           isVideo
-            ? { vtt: 0, srt: 1, ass: 2, ssa: 3, lrc: 4 }[fmt ?? ''] ?? 5
-            : { lrc: 0, vtt: 1, srt: 2, ass: 3, ssa: 4 }[fmt ?? ''] ?? 5
+            ? ({ vtt: 0, srt: 1, ass: 2, ssa: 3, lrc: 4 }[fmt ?? ''] ?? 5)
+            : ({ lrc: 0, vtt: 1, srt: 2, ass: 3, ssa: 4 }[fmt ?? ''] ?? 5)
         subtitles.sort((a, b) => rank(a.format) - rank(b.format))
 
         try {

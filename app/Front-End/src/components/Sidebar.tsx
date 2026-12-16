@@ -38,6 +38,8 @@ const Sidebar: React.FC = () => {
     updateState.phase === 'downloading' ||
     updateState.phase === 'downloaded'
   const updatePercent = Math.min(100, Math.max(0, Math.round(updateState.progress?.percent ?? 0)))
+  const appVersion =
+    typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : updateState.currentVersion || ''
   const u = t.updater
 
   const navItems: Array<{
@@ -86,6 +88,17 @@ const Sidebar: React.FC = () => {
     <aside className="sidebar" role="complementary" aria-label={s.sidebarAria}>
       <div className="brand">
         <h1 className="cortex-logo-text">Cortex DL</h1>
+        {appVersion && (
+          <button
+            type="button"
+            className="brand-version-badge"
+            dir="ltr"
+            title={`Cortex DL v${appVersion}`}
+            onClick={() => (showUpdatePill ? openUpdateModal() : setActiveTab('settings'))}
+          >
+            <span>v{appVersion}</span>
+          </button>
+        )}
       </div>
 
       <nav className="nav-menu" role="navigation" aria-label={s.mainNavAria}>

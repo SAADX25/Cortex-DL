@@ -209,6 +209,9 @@ export interface Translations {
   drag_drop_subtitle: string
   drag_drop_toast: string
   add_to_batch: string
+  batch_queue_title: string
+  batch_clear_all: string
+  batch_adding: string
   processing_batch: string
   start_batch_download: string
   retry_failed_batch: string

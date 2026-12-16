@@ -925,7 +925,7 @@ suite('Library interface', test => {
           await js('document.querySelectorAll(".library-filters button")[1].click()');await wait('document.querySelectorAll(".library-card").length===1');
           await js('document.querySelector(".library-play").click()');await wait('window.fixture.result().played.length===1');
           assert.equal(await js('window.fixture.result().player.filePath'),'C:/Videos/رحلة إلى عمّان.mp4');await js('window.fixture.closePlayer()');
-          await js('document.querySelector(".library-card-actions button:nth-child(2)").click()');await wait('window.fixture.result().folders.length===1');
+          await js('document.querySelector(".library-card-actions .library-folder").click()');await wait('window.fixture.result().folders.length===1');
           await js('document.querySelector(".library-remove").click()');await wait('!!document.querySelector("[role=dialog]")');
           assert.match(await js('document.querySelector(".modal-body").textContent'),/file stays/);
           await js('document.querySelector(".modal-footer button:first-child").click()');await wait('!document.querySelector("[role=dialog]")');

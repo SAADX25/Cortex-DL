@@ -473,7 +473,7 @@ async function extractFullAnalysis(url: string, signal: AbortSignal): Promise<An
     title: info.title || 'Unknown Title',
     thumbnail: thumbnail ? String(thumbnail) : undefined,
     formats,
-    views: info.view_count,
+    views: info.view_count ?? info.concurrent_view_count,
     likes: info.like_count,
     dislikes: info.dislike_count,
     duration: info.duration,

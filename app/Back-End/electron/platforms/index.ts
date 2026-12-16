@@ -5,7 +5,7 @@ import { type PreviewExtractionOptions, type PreviewStreams } from '../services/
 import { type AnalyzeResult } from '../types'
 import { facebookBackendHandler } from './facebook'
 import { instagramBackendHandler } from './instagram'
-import { kickBackendHandler, KICK_STALL_LIMIT_MS } from './kick'
+import { kickBackendHandler, KICK_STALL_LIMIT_MS, fetchKickLiveThumbnail } from './kick'
 import { pinterestBackendHandler } from './pinterest'
 import { redditBackendHandler } from './reddit'
 import { threadsBackendHandler } from './threads'
@@ -146,4 +146,4 @@ export async function getPlatformDirectStreamUrl(
   return undefined
 }
 
-export { fetchYouTubeDislikes, fetchYouTubeOembedPreview }
+export { fetchKickLiveThumbnail, fetchYouTubeDislikes, fetchYouTubeOembedPreview }

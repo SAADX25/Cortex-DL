@@ -164,5 +164,148 @@ suite('Platforms modular registry', test => {
     assert.equal(kick.fragmentRetries, '5')
   })
 
+  test('Kick live thumbnail selector prefers >=360p video streams and captures valid JPEG frame over HTTP', async () => {
+    const http = require('node:http')
+    const fs = require('node:fs')
+    const os = require('node:os')
+    const path = require('node:path')
+    const { execFileSync } = require('node:child_process')
+    const {
+      pickKickSnapshotStreamUrl,
+      captureKickStreamFrame,
+      fetchKickLiveThumbnail,
+    } = require('../Back-End/electron/platforms/kick/index.ts')
+
+    assert.equal(
+      pickKickSnapshotStreamUrl([
+        {
+          formatId: 'audio',
+          ext: 'm4a',
+          vcodec: 'none',
+          resolution: 'audio',
+          filesize: null,
+          description: '',
+          url: 'https://a.live-video.net/a.m3u8',
+          height: 0,
+        },
+        {
+          formatId: '160p',
+          ext: 'mp4',
+          vcodec: 'avc1',
+          resolution: '284x160',
+          filesize: null,
+          description: '',
+          url: 'https://a.live-video.net/160.m3u8',
+          height: 160,
+        },
+        {
+          formatId: '1080p',
+          ext: 'mp4',
+          vcodec: 'avc1',
+          resolution: '1920x1080',
+          filesize: null,
+          description: '',
+          url: 'https://a.live-video.net/1080.m3u8',
+          height: 1080,
+        },
+        {
+          formatId: '360p',
+          ext: 'mp4',
+          vcodec: 'avc1',
+          resolution: '640x360',
+          filesize: null,
+          description: '',
+          url: 'https://a.live-video.net/360.m3u8',
+          height: 360,
+        },
+      ]),
+      'https://a.live-video.net/360.m3u8',
+    )
+    assert.equal(
+      pickKickSnapshotStreamUrl([
+        {
+          formatId: '160p',
+          ext: 'mp4',
+          vcodec: 'avc1',
+          resolution: '284x160',
+          filesize: null,
+          description: '',
+          url: 'https://a.live-video.net/160.m3u8',
+          height: 160,
+        },
+      ]),
+      'https://a.live-video.net/160.m3u8',
+    )
+    assert.equal(
+      fetchKickLiveThumbnail(
+        'https://www.youtube.com/watch?v=Dbflul1trNc',
+        [],
+        new AbortController().signal,
+        () => {},
+      ),
+      null,
+    )
+
+    const ffmpeg = path.resolve(__dirname, '../engine-baseline/ffmpeg.exe')
+    if (!fs.existsSync(ffmpeg)) return
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cortex-kick-thumb-'))
+    const sampleMp4 = path.join(dir, 'sample.mp4')
+    let server
+    try {
+      execFileSync(
+        ffmpeg,
+        [
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc2=size=640x360:duration=1:rate=15',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-movflags',
+          '+faststart',
+          sampleMp4,
+        ],
+        { stdio: 'ignore' },
+      )
+      const bytes = fs.readFileSync(sampleMp4)
+      server = http.createServer((_req, res) => {
+        res.writeHead(200, {
+          'Content-Type': 'video/mp4',
+          'Content-Length': bytes.length,
+          Connection: 'close',
+        })
+        res.end(bytes)
+      })
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address()
+
+      const dataUri = await captureKickStreamFrame(
+        `http://127.0.0.1:${port}/sample.mp4`,
+        new AbortController().signal,
+        { ffmpegPath: ffmpeg, timeoutMs: 8000 },
+      )
+      assert.ok(dataUri && dataUri.startsWith('data:image/jpeg;base64,'), 'Expected JPEG data URI')
+      const decoded = Buffer.from(dataUri.slice('data:image/jpeg;base64,'.length), 'base64')
+      assert.equal(decoded[0], 0xff)
+      assert.equal(decoded[1], 0xd8)
+
+      const aborted = new AbortController()
+      aborted.abort()
+      assert.equal(
+        await captureKickStreamFrame(`http://127.0.0.1:${port}/sample.mp4`, aborted.signal, {
+          ffmpegPath: ffmpeg,
+        }),
+        null,
+      )
+    } finally {
+      if (server) await new Promise(resolve => server.close(resolve))
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   Module._load = originalLoad
 })

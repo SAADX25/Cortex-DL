@@ -62,10 +62,14 @@ async function performAnalysis(urlToAnalyze: string): Promise<void> {
   const requestId = crypto.randomUUID()
   let detailed = false
   let dislikes: number | undefined
+  let enrichedThumbnail: string | undefined
   // Guard streamed IPC updates by requestId and generation so stale analyses cannot overwrite newer state.
   const unsubscribe = window.cortexDl.onAnalysisUpdate(update => {
     if (update.id !== requestId || !primaryAnalysis.current(generation)) return
-    if (update.stage === 'enrichment') dislikes = update.data.dislikes
+    if (update.stage === 'enrichment') {
+      if (typeof update.data.dislikes === 'number') dislikes = update.data.dislikes
+      if (typeof update.data.thumbnail === 'string') enrichedThumbnail = update.data.thumbnail
+    }
     const state = useUIStore.getState()
     if (state.analyzeResult?.kind !== 'ytdlp') return
     if (update.stage === 'preview' && detailed) return
@@ -98,7 +102,10 @@ async function performAnalysis(urlToAnalyze: string): Promise<void> {
     detailed = true
     if (window.cortexDl.analysisDebug)
       console.debug('[analysis timing] fullFormatsReadyMs=', primaryAnalysis.elapsed())
-    if (result.kind === 'ytdlp' && dislikes !== undefined) result.dislikes = dislikes
+    if (result.kind === 'ytdlp') {
+      if (dislikes !== undefined) result.dislikes = dislikes
+      if (!result.thumbnail && enrichedThumbnail) result.thumbnail = enrichedThumbnail
+    }
 
     if (result.kind === 'playlist') {
       result.items = result.items.map((item: any) => ({ ...item, selected: true }))

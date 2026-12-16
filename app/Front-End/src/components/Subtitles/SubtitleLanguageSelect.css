@@ -4,8 +4,9 @@
 }
 .ss-language-field > label {
   display: block;
-  color: #a9bdd5;
+  color: #9cb0c9;
   font-size: 12px;
+  font-weight: 500;
   margin-bottom: 8px;
 }
 .ss-language-trigger {
@@ -15,16 +16,22 @@
   gap: 10px;
   box-sizing: border-box;
   width: 100%;
-  min-height: 43px;
-  padding: 11px 12px;
-  background: #0c1422;
-  border: 1px solid #304157;
-  border-radius: 9px;
-  color: #e0e9f5;
+  min-height: 42px;
+  padding: 10px 13px;
+  background: linear-gradient(180deg, rgba(12, 20, 35, 0.92) 0%, rgba(8, 13, 24, 0.96) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  color: #e6edf6;
   font: inherit;
   font-size: 13px;
+  font-weight: 450;
   text-align: start;
   cursor: pointer;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background 0.16s ease;
 }
 .ss-language-trigger > span {
   min-width: 0;
@@ -34,14 +41,15 @@
 }
 .ss-language-trigger svg {
   flex-shrink: 0;
-  color: #9bb2c9;
+  color: #8ea5c2;
 }
 .ss-language-trigger:hover:not(:disabled) {
-  border-color: #53748e;
+  border-color: rgba(56, 189, 248, 0.36);
 }
 .ss-language-trigger[aria-expanded='true'] {
-  border-color: #35bcef;
-  background: #112338;
+  border-color: #38bdf8;
+  background: #102035;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
 }
 .ss-language-trigger:focus-visible {
   outline: 2px solid #35bcef;

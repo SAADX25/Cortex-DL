@@ -76,7 +76,9 @@ export default function SubtitleStudio() {
   const [speech, setSpeech] = useState<SpeechModel>(enhancedUi ? 'lite' : 'accurate')
   const [translation, setTranslation] = useState<TranslationModel>('standard')
   const [fastLocalTranslate, setFastLocalTranslate] = useState(enhancedUi)
-  const [recognitionMode, setRecognitionMode] = useState<RecognitionMode>('speech')
+  const [recognitionMode, setRecognitionMode] = useState<RecognitionMode>(() =>
+    AUDIO_FILE_RE.test(source.trim()) ? 'music' : 'speech',
+  )
   const [compute, setCompute] = useState<'auto' | 'cpu'>('auto')
   const [readiness, setReadiness] = useState<SubtitleReadiness | null>(null)
   const [state, setState] = useState<SubtitleState>({ id: '', stage: 'idle', progress: null })
@@ -91,7 +93,17 @@ export default function SubtitleStudio() {
   const [isDragging, setIsDragging] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
   const dragDepthRef = useRef(0)
+  const prevSourceRef = useRef(source)
   const activeTab = useUIStore(s => s.activeTab)
+
+  useEffect(() => {
+    if (source === prevSourceRef.current) return
+    prevSourceRef.current = source
+    const trimmed = source.trim()
+    if (!trimmed) return
+    if (AUDIO_FILE_RE.test(trimmed)) setRecognitionMode('music')
+    else if (VIDEO_FILE_RE.test(trimmed)) setRecognitionMode('speech')
+  }, [source])
 
   const busy = ['installing', 'preparing', 'transcribing', 'translating', 'exporting'].includes(
     state.stage,
@@ -468,7 +480,9 @@ export default function SubtitleStudio() {
 
         <div className="ss-card ss-source">
           <label htmlFor="ss-source">
-            <Captions size={19} />
+            <span className="ss-source-badge" aria-hidden="true">
+              <Captions size={16} />
+            </span>
             {t.source}
           </label>
           <div className="ss-input-row">
@@ -557,36 +571,42 @@ export default function SubtitleStudio() {
           <div className="ss-options ss-model-options">
             <label>
               {t.accuracy}
-              <select
-                value={speech}
-                disabled={busy || pending}
-                onChange={e => setSpeech(e.target.value as SpeechModel)}
-              >
-                {enhancedUi && <option value="mini">{t.miniModel}</option>}
-                {enhancedUi && <option value="lite">{t.liteModel}</option>}
-                <option value="accurate">{t.accurate}</option>
-                <option value="fast">{t.fast}</option>
-              </select>
+              <span className="ss-select-wrap">
+                <select
+                  value={speech}
+                  disabled={busy || pending}
+                  onChange={e => setSpeech(e.target.value as SpeechModel)}
+                >
+                  {enhancedUi && <option value="mini">{t.miniModel}</option>}
+                  {enhancedUi && <option value="lite">{t.liteModel}</option>}
+                  <option value="accurate">{t.accurate}</option>
+                  <option value="fast">{t.fast}</option>
+                </select>
+                <ChevronDown size={16} className="ss-select-chevron" aria-hidden="true" />
+              </span>
             </label>
             {translated && (
               <label>
                 {t.translation}
-                <select
-                  value={fastLocalTranslate ? 'fast-online' : translation}
-                  disabled={busy || pending}
-                  onChange={e => {
-                    if (e.target.value === 'fast-online') {
-                      setFastLocalTranslate(true)
-                    } else {
-                      setFastLocalTranslate(false)
-                      setTranslation(e.target.value as TranslationModel)
-                    }
-                  }}
-                >
-                  <option value="standard">{t.standard}</option>
-                  <option value="quality">{t.quality}</option>
-                  {enhancedUi && <option value="fast-online">{t.fastCloudTranslation}</option>}
-                </select>
+                <span className="ss-select-wrap">
+                  <select
+                    value={fastLocalTranslate ? 'fast-online' : translation}
+                    disabled={busy || pending}
+                    onChange={e => {
+                      if (e.target.value === 'fast-online') {
+                        setFastLocalTranslate(true)
+                      } else {
+                        setFastLocalTranslate(false)
+                        setTranslation(e.target.value as TranslationModel)
+                      }
+                    }}
+                  >
+                    <option value="standard">{t.standard}</option>
+                    <option value="quality">{t.quality}</option>
+                    {enhancedUi && <option value="fast-online">{t.fastCloudTranslation}</option>}
+                  </select>
+                  <ChevronDown size={16} className="ss-select-chevron" aria-hidden="true" />
+                </span>
               </label>
             )}
           </div>
@@ -600,9 +620,9 @@ export default function SubtitleStudio() {
             <label htmlFor="ss-audio-content">{t.content}</label>
             <div className="ss-audio-picker">
               {recognitionMode === 'music' ? (
-                <Music size={18} className="ss-audio-icon" aria-hidden="true" />
+                <Music size={18} className="ss-audio-icon is-music" aria-hidden="true" />
               ) : (
-                <Mic size={18} className="ss-audio-icon" aria-hidden="true" />
+                <Mic size={18} className="ss-audio-icon is-speech" aria-hidden="true" />
               )}
               <select
                 id="ss-audio-content"
@@ -684,7 +704,7 @@ export default function SubtitleStudio() {
             </div>
             <button
               type="button"
-              className="ss-button"
+              className="ss-button ss-setup-btn"
               disabled={busy || pending || lowMemory || !readiness}
               onClick={() => begin(true)}
             >
@@ -713,7 +733,7 @@ export default function SubtitleStudio() {
             </div>
             <button
               type="button"
-              className="ss-button"
+              className="ss-button ss-setup-btn"
               disabled={busy || pending || lowMemory}
               onClick={() => begin(true)}
             >

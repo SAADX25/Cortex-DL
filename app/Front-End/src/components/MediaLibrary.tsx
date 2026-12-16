@@ -2,7 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
+  ArrowUpDown,
+  Captions,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Film,
@@ -11,7 +14,6 @@ import {
   Library,
   Loader2,
   Music2,
-  Play,
   Plus,
   RefreshCw,
   Search,
@@ -22,6 +24,7 @@ import {
 import { useLang } from '../stores/useSettingsStore'
 import { useUIStore } from '../stores/useUIStore'
 import { useMediaLibraryStore } from '../stores/useMediaLibraryStore'
+import { openSubtitleStudio } from '../stores/useSubtitleStudioStore'
 import {
   canEmbedLibraryArtwork,
   canEditLibraryArtwork,
@@ -104,7 +107,8 @@ function LibraryCoverActions({
 
 export default function MediaLibrary() {
   const lang = useLang(),
-    t = translations[lang].library
+    t = translations[lang].library,
+    d = translations[lang].downloads
   const activeTab = useUIStore(state => state.activeTab)
   const playerOpen = useUIStore(state => !!state.mediaPlayerFile && !state.mediaPlayerFloating)
   const items = useMediaLibraryStore(state => state.items),
@@ -233,20 +237,23 @@ export default function MediaLibrary() {
     <nav className="library-pagination top" aria-label={t.pages}>
       <label className="library-page-size">
         {t.perPage}
-        <select
-          value={pageSize}
-          disabled={busy}
-          onChange={event => {
-            setPageSize(Number(event.target.value))
-            setPage(1)
-          }}
-        >
-          {[2, 4, 8, 12].map(count => (
-            <option value={count} key={count}>
-              {count}
-            </option>
-          ))}
-        </select>
+        <span className="library-select-wrap is-compact">
+          <select
+            value={pageSize}
+            disabled={busy}
+            onChange={event => {
+              setPageSize(Number(event.target.value))
+              setPage(1)
+            }}
+          >
+            {[2, 4, 8, 12].map(count => (
+              <option value={count} key={count}>
+                {count}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} className="library-select-chevron" aria-hidden="true" />
+        </span>
       </label>
       <span className="library-page-range">
         <b dir="ltr">
@@ -384,6 +391,9 @@ export default function MediaLibrary() {
       <header className="library-header">
         <div>
           <div className="library-heading">
+            <span className="library-title-emblem" aria-hidden="true">
+              <Library size={18} />
+            </span>
             <h2 id="library-title">{t.title}</h2>
             <span className="library-count">{items.length}</span>
           </div>
@@ -511,18 +521,22 @@ export default function MediaLibrary() {
                       </button>
                     )}
                   </div>
-                  <select
-                    value={sort}
-                    aria-label={t.sort}
-                    onChange={event => {
-                      setSort(event.target.value as typeof sort)
-                      setPage(1)
-                    }}
-                  >
-                    <option value="newest">{t.newest}</option>
-                    <option value="name">{t.name}</option>
-                    <option value="played">{t.played}</option>
-                  </select>
+                  <span className="library-select-wrap library-sort-wrap">
+                    <ArrowUpDown size={14} className="library-sort-icon" aria-hidden="true" />
+                    <select
+                      value={sort}
+                      aria-label={t.sort}
+                      onChange={event => {
+                        setSort(event.target.value as typeof sort)
+                        setPage(1)
+                      }}
+                    >
+                      <option value="newest">{t.newest}</option>
+                      <option value="name">{t.name}</option>
+                      <option value="played">{t.played}</option>
+                    </select>
+                    <ChevronDown size={15} className="library-select-chevron" aria-hidden="true" />
+                  </span>
                   <button
                     className="library-icon-button library-refresh"
                     disabled={loading || busy}
@@ -538,7 +552,7 @@ export default function MediaLibrary() {
                     <button
                       key={kind}
                       aria-pressed={filter === kind}
-                      className={filter === kind ? 'active' : ''}
+                      className={`is-kind-${kind} ${filter === kind ? 'active' : ''}`}
                       onClick={() => {
                         setFilter(kind)
                         setPage(1)
@@ -568,7 +582,15 @@ export default function MediaLibrary() {
                       key={item.id}
                       className={`library-card ${item.kind} ${item.availability !== 'available' ? 'is-unavailable' : ''}`}
                     >
-                      <LibraryThumbnail item={item} active={activeTab === 'library'} />
+                      <LibraryThumbnail
+                        item={item}
+                        active={activeTab === 'library'}
+                        disabled={busy}
+                        playLabel={t.play}
+                        onPlay={
+                          item.availability === 'available' ? () => void play(item.id) : undefined
+                        }
+                      />
                       <div className="library-card-body">
                         <div className="library-card-details">
                           <div className="library-card-header">
@@ -583,11 +605,11 @@ export default function MediaLibrary() {
                             {item.filePath}
                           </p>
                           <div className="library-card-meta">
-                            <span>{item.kind === 'video' ? t.video : t.audio}</span>
-                            <span aria-hidden="true">·</span>
-                            <span dir="ltr">{formatSize(item.size)}</span>
+                            <span className="library-size-pill" dir="ltr">
+                              {formatSize(item.size)}
+                            </span>
+                            <LibraryCoverSaved item={item} t={t} />
                           </div>
-                          <LibraryCoverSaved item={item} t={t} />
                           {item.availability !== 'available' && (
                             <div className="library-unavailable">
                               <AlertCircle size={14} />
@@ -597,23 +619,17 @@ export default function MediaLibrary() {
                           <ArtworkProgress itemId={item.id} />
                         </div>
                         <div className="library-card-actions">
-                          <button
-                            className="library-play"
-                            disabled={busy}
-                            onClick={() =>
-                              item.availability === 'available'
-                                ? void play(item.id)
-                                : void relocate(item.id)
-                            }
-                            aria-label={`${item.availability === 'available' ? t.play : t.locate}: ${item.name}`}
-                          >
-                            {item.availability === 'available' ? (
-                              <Play size={16} />
-                            ) : (
-                              <FolderOpen size={16} />
-                            )}
-                            {item.availability === 'available' ? t.play : t.locate}
-                          </button>
+                          {item.availability !== 'available' && (
+                            <button
+                              className="library-play library-locate"
+                              disabled={busy}
+                              onClick={() => void relocate(item.id)}
+                              aria-label={`${t.locate}: ${item.name}`}
+                            >
+                              <FolderOpen size={15} />
+                              {t.locate}
+                            </button>
+                          )}
                           <button
                             className="library-icon-button library-folder"
                             disabled={busy || item.availability !== 'available'}
@@ -626,6 +642,17 @@ export default function MediaLibrary() {
                             }
                           >
                             <FolderOpen size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="library-subtitles-button"
+                            disabled={busy || item.availability !== 'available'}
+                            title={d.generateSubtitlesTitle}
+                            aria-label={`${d.subtitles}: ${item.name}`}
+                            onClick={() => openSubtitleStudio(item.filePath)}
+                          >
+                            <Captions size={15} />
+                            {d.subtitles}
                           </button>
                           {canEditLibraryArtwork(item) && (
                             <LibraryCoverActions item={item} t={t} busy={busy} />
