@@ -468,6 +468,12 @@ export const en: Translations = {
   downloads: {
     validating: 'Validating',
     finalizing: 'Finalizing',
+    pipelineAria: 'Download steps',
+    stepPrepare: 'Prepare',
+    stepDownload: 'Download',
+    stepTrim: 'Trim & Download',
+    stepProcess: 'Merge & Process',
+    stepVerify: 'Verify & Save',
     pause: 'Pause',
     resume: 'Resume',
     cancel: 'Cancel',

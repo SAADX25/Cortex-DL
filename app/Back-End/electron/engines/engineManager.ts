@@ -605,8 +605,8 @@ export const engineReceipts = new EngineReceipts(async (name): Promise<EngineLoc
 })
 
 export async function ensureEnginesReady(names: string[]): Promise<void> {
-  for (const name of names) {
-    const health = await engineReceipts.ensure(name)
+  const results = await Promise.all(names.map(name => engineReceipts.ensure(name)))
+  for (const health of results) {
     if (!health.available) {
       log.error('[Engines] First use blocked', health)
       reportFailure(health.message)

@@ -1,24 +1,29 @@
 .dc-card {
-  background: linear-gradient(110deg, #162236, #121c2c);
-  border-radius: 12px;
+  background: rgba(15, 23, 38, 0.86);
+  border-radius: 13px;
   overflow: hidden;
   display: flex;
   min-height: 155px;
   height: auto;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.12);
   transition:
-    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
   position: relative;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 6px 20px rgba(2, 6, 23, 0.28);
   contain: layout style;
   content-visibility: auto;
   contain-intrinsic-size: auto 155px;
 }
 
 .dc-card:hover {
-  border-color: rgba(56, 189, 248, 0.3);
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 10px 26px rgba(2, 6, 23, 0.38);
 }
 
 .dc-thumb {
@@ -224,11 +229,184 @@
 }
 
 .dc-phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.dc-spin {
+  animation: dc-spin-rotate 1s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes dc-spin-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dc-stepper {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 7px 11px;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
+  background: rgba(8, 14, 25, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 9px;
+}
+
+.dc-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
+  color: rgba(148, 163, 184, 0.62);
   font-size: 11px;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+.dc-step-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: rgba(148, 163, 184, 0.72);
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.dc-step-num {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.dc-step-label {
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.dc-step.is-done {
+  color: rgba(203, 213, 225, 0.88);
+}
+
+.dc-step.is-done .dc-step-dot {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #4ade80;
+}
+
+.dc-step.is-active {
+  color: #f8fafc;
   font-weight: 600;
+}
+
+.dc-step.is-active.tone-sky .dc-step-dot {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1);
+}
+
+.dc-step.is-active.tone-violet .dc-step-dot {
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #c4b5fd;
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.1);
+}
+
+.dc-step.is-active.tone-teal .dc-step-dot {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.1);
+}
+
+.dc-step.is-queued {
+  color: #cbd5e1;
+}
+
+.dc-step.is-queued .dc-step-dot {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.dc-step.is-paused {
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.dc-step.is-paused .dc-step-dot {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fbbf24;
+}
+
+.dc-step.is-error {
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.dc-step.is-error .dc-step-dot {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #f87171;
+}
+
+.dc-step-connector {
+  flex: 1;
+  min-width: 10px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  position: relative;
+  overflow: hidden;
+  transition: background-color 0.25s ease;
+}
+
+.dc-step-connector.is-done {
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.55), rgba(56, 189, 248, 0.55));
+}
+
+.dc-step-connector.is-active {
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.dc-step-connector.is-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.75), transparent);
+  animation: dc-indeterminate-slide 1.5s ease-in-out infinite;
+}
+
+.dc-step-connector.is-active.tone-violet::after {
+  background: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.8), transparent);
+}
+
+.dc-step-connector.is-active.tone-teal::after {
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.8), transparent);
 }
 
 .dc-phase-badge.processing {
@@ -287,23 +465,25 @@
 }
 
 .dc-progress {
-  margin-top: 12px;
+  margin-top: 9px;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 .dc-bar-bg {
-  height: 5px;
+  height: 6px;
   flex: 1;
-  background: var(--bg-sidebar);
-  border-radius: 5px;
+  background: rgba(8, 14, 25, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 999px;
   overflow: hidden;
   margin-bottom: 0;
 }
 
 .dc-bar-fill {
   height: 100%;
+  border-radius: inherit;
   transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
@@ -377,6 +557,16 @@
   animation: dc-shimmer 1.5s infinite;
 }
 
+.dc-bar-fill.validating {
+  background: linear-gradient(90deg, #0d9488, #14b8a6, #34d399);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.35);
+}
+
+.dc-bar-fill.validating::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  animation: dc-shimmer 1.4s infinite;
+}
+
 .dc-bar-fill.indeterminate {
   width: 100% !important;
   transition: none !important;
@@ -392,6 +582,10 @@
 .dc-bar-fill.merging.indeterminate,
 .dc-bar-fill.converting.indeterminate {
   background: rgba(139, 92, 246, 0.22);
+}
+
+.dc-bar-fill.validating.indeterminate {
+  background: rgba(20, 184, 166, 0.22);
 }
 
 /* Use GPU-composited translateX instead of background-position so indeterminate bars never trigger main-thread paint. */
@@ -412,6 +606,10 @@
 .dc-bar-fill.merging.indeterminate::before,
 .dc-bar-fill.converting.indeterminate::before {
   background: linear-gradient(90deg, transparent, #7c3aed, #a78bfa, transparent);
+}
+
+.dc-bar-fill.validating.indeterminate::before {
+  background: linear-gradient(90deg, transparent, #0d9488, #34d399, transparent);
 }
 
 @keyframes dc-indeterminate-slide {
@@ -440,6 +638,11 @@
 .dc-card.converting .dc-percent,
 .dc-card.trimming .dc-percent {
   color: #a78bfa;
+}
+
+.dc-card.validating .dc-percent,
+.dc-card.finalizing .dc-percent {
+  color: #34d399;
 }
 
 .dc-error {
@@ -614,6 +817,22 @@
 [dir='rtl'] .dc-thumb {
   margin: 16px 16px 16px 0;
 }
+[dir='rtl'] .dc-step-connector.is-active::after,
+[dir='rtl'] .dc-bar-fill.indeterminate::before {
+  animation-direction: reverse;
+}
+[dir='rtl'] .dc-step-connector.is-done {
+  background: linear-gradient(270deg, rgba(34, 197, 94, 0.55), rgba(56, 189, 248, 0.55));
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-spin,
+  .dc-pulse-dot,
+  .dc-step-connector.is-active::after,
+  .dc-bar-fill::after,
+  .dc-bar-fill.indeterminate::before {
+    animation: none;
+  }
+}
 @media (max-width: 650px) {
   .dc-thumb {
     width: 154px;
@@ -637,6 +856,18 @@
   }
   .dc-stats {
     gap: 8px;
+  }
+  .dc-stepper {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .dc-step-label {
+    font-size: 10px;
+  }
+}
+@media (max-width: 540px) {
+  .dc-step:not(.is-active):not(.is-paused):not(.is-error) .dc-step-label {
+    display: none;
   }
 }
 @media (max-width: 460px) {

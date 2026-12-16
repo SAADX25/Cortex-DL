@@ -11,6 +11,15 @@ export { formatBytes }
 
 export type DisplayPhase = DownloadPhase
 
+export type PipelineStepStatus = 'done' | 'active' | 'queued' | 'paused' | 'error' | 'pending'
+
+export interface PipelineStep {
+  key: 'prepare' | 'download' | 'process' | 'verify'
+  label: string
+  status: PipelineStepStatus
+  tone: 'sky' | 'violet' | 'teal'
+}
+
 interface DownloadCardData {
   id: string
   title: string
@@ -22,6 +31,8 @@ interface DownloadCardData {
   phase: DisplayPhase
   phaseLabel: string
   phaseColor: string
+  showStepper: boolean
+  pipelineSteps: PipelineStep[]
 
   percent: number
   percentLabel: string
@@ -89,17 +100,17 @@ export function useDownloadCardVM(opts: UseDownloadCardVMOptions): DownloadCardV
 
     const phaseColors: Record<DisplayPhase, string> = {
       queued: 'var(--text-muted)',
-      starting: 'var(--accent-primary)',
-      preparing: 'var(--accent-primary)',
+      starting: '#38bdf8',
+      preparing: '#38bdf8',
       pausing: 'var(--warning)',
-      validating: '#a78bfa',
-      finalizing: '#a78bfa',
-      downloading: '#3b82f6',
+      validating: '#34d399',
+      finalizing: '#34d399',
+      downloading: '#38bdf8',
       merging: '#a78bfa',
       converting: '#a78bfa',
       trimming: '#a78bfa',
       paused: 'var(--warning)',
-      completed: '#22c55e',
+      completed: '#4ade80',
       error: 'var(--error)',
       canceled: 'var(--text-muted)',
     }
@@ -113,6 +124,7 @@ export function useDownloadCardVM(opts: UseDownloadCardVMOptions): DownloadCardV
     const knownTotal = task.totalBytes != null && task.totalBytes > 0
     const remaining = task.etaSeconds ?? 0
     const isDownloading = phase === 'downloading'
+    const isTrimmingTask = Boolean(task.startTime || task.endTime)
     const sizeLabel = formatTaskSize(task, phase)
 
     const speedLabel =
@@ -120,17 +132,65 @@ export function useDownloadCardVM(opts: UseDownloadCardVMOptions): DownloadCardV
 
     const etaLabel = isDownloading && knownTotal ? formatEta(remaining, 1) : ''
 
-    const trimRangeLabel =
-      task.startTime || task.endTime
-        ? `${task.startTime || '00:00:00'} → ${task.endTime || 'END'}`
-        : null
+    const trimRangeLabel = isTrimmingTask
+      ? `${task.startTime || '00:00:00'} → ${task.endTime || 'END'}`
+      : null
 
-    const phaseEmoji =
-      phase === 'merging' ? '⚙️' : phase === 'trimming' ? '✂️' : phase === 'converting' ? '🔄' : ''
-    const phaseBadge = isPostProcessing
-      ? `${phaseEmoji} ${convPct !== null ? `${phaseLabels[phase]} ${Math.round(convPct)}%` : phaseLabels[phase]}`
-      : ''
-    const finalPhaseLabel = isPostProcessing ? phaseBadge : phaseLabels[phase]
+    const finalPhaseLabel =
+      isPostProcessing && convPct !== null
+        ? `${phaseLabels[phase]} ${Math.round(convPct)}%`
+        : phaseLabels[phase]
+
+    const activeStepIndex = (() => {
+      if (phase === 'completed') return 4
+      if (phase === 'validating' || phase === 'finalizing') return 3
+      if (
+        phase === 'merging' ||
+        phase === 'converting' ||
+        (phase === 'trimming' && task.status === 'converting')
+      ) {
+        return 2
+      }
+      if (phase === 'downloading' || (phase === 'trimming' && task.status === 'downloading')) {
+        return 1
+      }
+      if (phase === 'paused' || phase === 'pausing' || phase === 'error') {
+        if (task.convertingPercent != null) return 2
+        if (task.downloadedBytes > 0 || (task.downloadPercent ?? 0) > 0) return 1
+        return 0
+      }
+      return 0
+    })()
+
+    const stepDefs: Array<{
+      key: PipelineStep['key']
+      label: string
+      tone: PipelineStep['tone']
+    }> = [
+      { key: 'prepare', label: t.downloads.stepPrepare, tone: 'sky' },
+      {
+        key: 'download',
+        label: isTrimmingTask ? t.downloads.stepTrim : t.downloads.stepDownload,
+        tone: isTrimmingTask ? 'violet' : 'sky',
+      },
+      { key: 'process', label: t.downloads.stepProcess, tone: 'violet' },
+      { key: 'verify', label: t.downloads.stepVerify, tone: 'teal' },
+    ]
+
+    const pipelineSteps: PipelineStep[] = stepDefs.map((step, index) => {
+      let status: PipelineStepStatus = 'pending'
+      if (index < activeStepIndex) {
+        status = 'done'
+      } else if (index === activeStepIndex) {
+        if (phase === 'error') status = 'error'
+        else if (phase === 'paused' || phase === 'pausing') status = 'paused'
+        else if (phase === 'queued') status = 'queued'
+        else status = 'active'
+      }
+      return { ...step, status }
+    })
+
+    const showStepper = task.status !== 'completed' && task.status !== 'canceled'
 
     const showPause =
       task.status === 'downloading' ||
@@ -152,6 +212,8 @@ export function useDownloadCardVM(opts: UseDownloadCardVMOptions): DownloadCardV
       phase,
       phaseLabel: finalPhaseLabel,
       phaseColor: phaseColors[phase],
+      showStepper,
+      pipelineSteps,
       percent,
       percentLabel,
       isIndeterminate,

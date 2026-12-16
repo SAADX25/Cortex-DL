@@ -568,7 +568,7 @@ export class DownloadManager {
     this.active.add(id)
     task.attemptId = attemptId
     task.status = 'downloading'
-    task.phase = task.startTime || task.endTime ? 'trimming' : 'preparing'
+    task.phase = 'preparing'
     task.overallProgress = null
     task.phaseProgress = null
     task.convertingPercent = undefined

@@ -142,7 +142,7 @@ suite('Platforms modular registry', test => {
       isLive: false,
     })
     assert.equal(yt.useHttpChunkSize, true)
-    assert.equal(yt.throttledRate, '512K')
+    assert.equal(yt.throttledRate, '100K')
     assert.equal(yt.logYoutubeDiagnostics, true)
 
     const pin = getYtdlpDownloadPolicy('https://www.pinterest.com/pin/2885187256207927/', {

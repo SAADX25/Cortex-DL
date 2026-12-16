@@ -460,7 +460,13 @@ export const ar: Translations = {
 
   downloads: {
     validating: 'التحقق من الملف',
-    finalizing: 'إنهاء التنزيل',
+    finalizing: 'إنهاء وحفظ',
+    pipelineAria: 'مراحل التنزيل',
+    stepPrepare: 'تجهيز',
+    stepDownload: 'تنزيل',
+    stepTrim: 'قص وتنزيل',
+    stepProcess: 'دمج ومعالجة',
+    stepVerify: 'فحص وحفظ',
     pause: 'إيقاف',
     resume: 'استئناف',
     cancel: 'إلغاء',

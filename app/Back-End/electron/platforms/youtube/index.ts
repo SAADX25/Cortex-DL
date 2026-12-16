@@ -7,7 +7,7 @@ import {
 import { fetchBoundedJson } from '../../services/analysisService'
 import type { BackendPlatformHandler } from '../types'
 
-export const YOUTUBE_THROTTLED_RATE = '512K'
+export const YOUTUBE_THROTTLED_RATE = '100K'
 
 export function isSingleYouTubeVideoUrl(url: string): boolean {
   const videoId = youtubeVideoId(url)

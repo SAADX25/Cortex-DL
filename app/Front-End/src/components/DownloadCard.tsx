@@ -15,9 +15,15 @@ import {
   Clock3,
   Captions,
   Scissors,
+  Check,
+  Loader2,
+  Layers,
+  RefreshCw,
+  ShieldCheck,
+  AlertCircle,
 } from 'lucide-react'
 import { openSubtitleStudio } from '../stores/useSubtitleStudioStore'
-import { useDownloadCardVM, type DisplayPhase } from '../hooks/useDownloadCardVM'
+import { useDownloadCardVM, type DisplayPhase, type PipelineStep } from '../hooks/useDownloadCardVM'
 import { useHighFrequencyIPC } from '../hooks/useHighFrequencyIPC'
 import { useLang } from '../stores/useSettingsStore'
 import { translations } from '../translations'
@@ -44,8 +50,8 @@ const ProgressBar: React.FC<{
     downloading: 'downloading',
     starting: 'downloading',
     preparing: 'downloading',
-    validating: 'converting',
-    finalizing: 'converting',
+    validating: 'validating',
+    finalizing: 'validating',
     pausing: 'paused',
     merging: 'merging',
     converting: 'converting',
@@ -69,6 +75,71 @@ const ProgressBar: React.FC<{
   )
 })
 ProgressBar.displayName = 'ProgressBar'
+
+const DownloadPipeline: React.FC<{ steps: PipelineStep[]; ariaLabel: string }> = React.memo(
+  ({ steps, ariaLabel }) => (
+    <ol className="dc-stepper" aria-label={ariaLabel}>
+      {steps.map((step, index) => (
+        <React.Fragment key={step.key}>
+          <li className={`dc-step is-${step.status} tone-${step.tone}`}>
+            <span className="dc-step-dot" aria-hidden="true">
+              {step.status === 'done' ? (
+                <Check size={10} strokeWidth={3} />
+              ) : step.status === 'active' ? (
+                <Loader2 size={11} className="dc-spin" />
+              ) : step.status === 'paused' ? (
+                <Pause size={9} />
+              ) : step.status === 'error' ? (
+                <AlertCircle size={11} />
+              ) : (
+                <span className="dc-step-num">{index + 1}</span>
+              )}
+            </span>
+            <span className="dc-step-label">{step.label}</span>
+          </li>
+          {index < steps.length - 1 && (
+            <li
+              className={`dc-step-connector${step.status === 'done' ? ' is-done' : step.status === 'active' ? ` is-active tone-${step.tone}` : ''}`}
+              aria-hidden="true"
+            />
+          )}
+        </React.Fragment>
+      ))}
+    </ol>
+  ),
+)
+DownloadPipeline.displayName = 'DownloadPipeline'
+
+const PhaseIcon: React.FC<{ phase: DisplayPhase }> = React.memo(({ phase }) => {
+  switch (phase) {
+    case 'downloading':
+      return <span className="dc-pulse-dot" />
+    case 'starting':
+    case 'preparing':
+      return <Loader2 size={13} className="dc-spin" />
+    case 'trimming':
+      return <Scissors size={13} />
+    case 'merging':
+      return <Layers size={13} />
+    case 'converting':
+      return <RefreshCw size={13} className="dc-spin" />
+    case 'validating':
+    case 'finalizing':
+      return <ShieldCheck size={13} />
+    case 'completed':
+      return <CheckCircle2 size={14} />
+    case 'paused':
+    case 'pausing':
+      return <Pause size={12} />
+    case 'error':
+      return <AlertCircle size={13} />
+    case 'queued':
+      return <Clock3 size={13} />
+    default:
+      return null
+  }
+})
+PhaseIcon.displayName = 'PhaseIcon'
 
 const DownloadCard: React.FC<DownloadCardProps> = props => {
   const { id, onOpenFile, onOpenFolder, onDelete, onError } = props
@@ -111,7 +182,12 @@ const DownloadCard: React.FC<DownloadCardProps> = props => {
 
   if (!vm) return null
 
-  const isActive = vm.phase === 'downloading' || vm.phase === 'starting'
+  const isActive =
+    vm.phase === 'downloading' ||
+    vm.phase === 'starting' ||
+    vm.phase === 'preparing' ||
+    vm.phase === 'validating' ||
+    vm.phase === 'finalizing'
   const isPostProcessing =
     vm.phase === 'merging' || vm.phase === 'converting' || vm.phase === 'trimming'
   const aspect = thumbnailAspect?.source === vm.thumbnail ? thumbnailAspect.ratio : null
@@ -155,17 +231,13 @@ const DownloadCard: React.FC<DownloadCardProps> = props => {
         </div>
 
         <div className="dc-meta">
-          {isPostProcessing ? (
-            <span className="dc-phase-badge processing" style={{ color: vm.phaseColor }}>
-              {vm.phaseLabel}
-            </span>
-          ) : (
-            <span className={`dc-phase-badge ${vm.phase}`} style={{ color: vm.phaseColor }}>
-              {isActive && <span className="dc-pulse-dot" />}
-              {vm.phase === 'completed' && <CheckCircle2 size={14} />}
-              {vm.phaseLabel}
-            </span>
-          )}
+          <span
+            className={`dc-phase-badge ${isPostProcessing ? 'processing' : vm.phase}`}
+            style={{ color: vm.phaseColor }}
+          >
+            <PhaseIcon phase={vm.phase} />
+            {vm.phaseLabel}
+          </span>
 
           {(isActive || isPostProcessing || vm.phase === 'completed') && (
             <div className="dc-stats">
@@ -187,6 +259,10 @@ const DownloadCard: React.FC<DownloadCardProps> = props => {
             </div>
           )}
         </div>
+
+        {vm.showStepper && (
+          <DownloadPipeline steps={vm.pipelineSteps} ariaLabel={t.downloads.pipelineAria} />
+        )}
 
         <div className="dc-progress">
           <ProgressBar

@@ -28,6 +28,7 @@ import { type IEngine } from './IEngine'
 import {
   checkJsRuntime,
   getJsRuntimeArgs,
+  ytdlpCacheArgs,
   diagnosticCategories,
   youtubeDiagnostic,
 } from './ytdlpService'
@@ -124,15 +125,15 @@ export class YoutubeEngine implements IEngine {
     const initialUseVault = task.authSource === 'vault'
     const trimming = Boolean(task.startTime || task.endTime)
     const sectionBounds = trimming ? trimBounds(task) : null
-    if (trimming) {
-      task.phase = 'trimming'
-      context.sendUpdate(task)
-    }
 
     const runWithAuth = async (
       preferHls: boolean,
       extraCookieArgs: string[] = [],
     ): Promise<YtdlpRunResult> => {
+      if (trimming && task.phase !== 'trimming') {
+        task.phase = 'trimming'
+        context.sendUpdate(task)
+      }
       const built = this.buildYtdlpArgs(
         task,
         profile,
@@ -151,7 +152,7 @@ export class YoutubeEngine implements IEngine {
         task.url,
         runtime.abortController.signal,
         async cookieArgs => {
-          if ((!task.title || !task.thumbnail) && !task.isLive)
+          if (!task.title && !task.isLive)
             await this.prefetchMetadata(task, context, runtime, cookieArgs).catch(e =>
               log.warn('[YoutubeEngine] Metadata:', e),
             )
@@ -163,7 +164,7 @@ export class YoutubeEngine implements IEngine {
         usedVault = true
         result = vaultRun.value
       } else {
-        if ((!task.title || !task.thumbnail) && !task.isLive)
+        if (!task.title && !task.isLive)
           await this.prefetchMetadata(task, context, runtime).catch(e =>
             log.warn('[YoutubeEngine] Metadata:', e),
           )
@@ -171,7 +172,7 @@ export class YoutubeEngine implements IEngine {
         result = await runWithAuth(false)
       }
     } else {
-      if ((!task.title || !task.thumbnail) && !task.isLive)
+      if (!task.title && !task.isLive)
         await this.prefetchMetadata(task, context, runtime).catch(e =>
           log.warn('[YoutubeEngine] Metadata:', e),
         )
@@ -311,6 +312,7 @@ export class YoutubeEngine implements IEngine {
       '--no-playlist',
       '--no-mtime',
       '--geo-bypass',
+      ...ytdlpCacheArgs(),
 
       ...this.buildAuthArgs(task, runtime, extraCookieArgs),
       ...getJsRuntimeArgs(),
@@ -613,7 +615,7 @@ export class YoutubeEngine implements IEngine {
     const forceKeyframes = Boolean(
       sectionBounds && task.trimMode === 'exact' && !policy.disableExactCut,
     )
-    const threadBudget = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)))
+    const threadBudget = Math.max(2, Math.min(6, Math.floor(availableParallelism() * 0.6)))
 
     const ytArgs: string[] = [
       '--newline',
@@ -621,6 +623,7 @@ export class YoutubeEngine implements IEngine {
       '--no-mtime',
       '--no-playlist',
       '--geo-bypass',
+      ...ytdlpCacheArgs(),
 
       '--ignore-config',
       '--retries',
@@ -647,7 +650,7 @@ export class YoutubeEngine implements IEngine {
       policy.socketTimeout,
 
       '--concurrent-fragments',
-      '6',
+      '8',
       ...(policy.useHttpChunkSize ? ['--http-chunk-size', '10.0M'] : []),
       ...this.buildAuthArgs(task, runtime, extraCookieArgs),
       ...getJsRuntimeArgs(),

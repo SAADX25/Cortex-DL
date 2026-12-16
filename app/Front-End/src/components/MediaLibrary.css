@@ -621,7 +621,6 @@
   padding: 15px 18px;
   background: linear-gradient(180deg, rgba(17, 25, 42, 0.94) 0%, rgba(11, 17, 30, 0.98) 100%);
   border: 1px solid rgba(148, 163, 184, 0.16);
-  border-inline-start: 3px solid rgba(56, 189, 248, 0.65);
   border-radius: 14px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
@@ -631,34 +630,11 @@
     box-shadow 0.18s ease;
 }
 
-.library-card.video {
-  background:
-    radial-gradient(circle at 100% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
-    linear-gradient(180deg, rgba(17, 25, 42, 0.94) 0%, rgba(11, 17, 30, 0.98) 100%);
-  border-inline-start-color: rgba(56, 189, 248, 0.78);
-}
-
-.library-card.audio {
-  background:
-    radial-gradient(circle at 100% 0%, rgba(168, 85, 247, 0.09) 0%, transparent 45%),
-    linear-gradient(180deg, rgba(18, 24, 43, 0.94) 0%, rgba(11, 17, 30, 0.98) 100%);
-  border-inline-start-color: rgba(168, 85, 247, 0.8);
-}
-
-.library-card.video:hover {
-  border-color: rgba(56, 189, 248, 0.36);
-  border-inline-start-color: #38bdf8;
+.library-card:hover {
+  border-color: rgba(148, 163, 184, 0.32);
   box-shadow:
-    inset 0 1px 0 rgba(186, 230, 253, 0.1),
-    0 20px 40px -14px rgba(14, 165, 233, 0.22);
-}
-
-.library-card.audio:hover {
-  border-color: rgba(192, 132, 252, 0.38);
-  border-inline-start-color: #c084fc;
-  box-shadow:
-    inset 0 1px 0 rgba(233, 213, 255, 0.1),
-    0 20px 40px -14px rgba(168, 85, 247, 0.24);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 20px 40px -14px rgba(0, 0, 0, 0.62);
 }
 
 /* Cinema thumbnail frame with ambient blurred backdrop and built-in Play trigger */
@@ -1034,7 +1010,6 @@
 
 .library-card.is-unavailable {
   border-color: rgba(251, 191, 36, 0.28);
-  border-inline-start-color: rgba(251, 191, 36, 0.78);
 }
 
 .library-notice {

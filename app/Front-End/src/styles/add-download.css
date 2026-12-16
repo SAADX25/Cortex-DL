@@ -726,34 +726,24 @@
   padding: 10px 12px;
   border-radius: 11px;
   background: rgba(9, 15, 27, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.12);
-  border-inline-start: 3px solid rgba(56, 189, 248, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.13);
   transition:
     background 0.18s ease,
     border-color 0.18s ease;
 }
 
-.batch-row.is-audio {
-  border-inline-start-color: rgba(168, 85, 247, 0.65);
-}
-
 .batch-row:hover {
   background: rgba(15, 24, 42, 0.92);
-  border-color: rgba(56, 189, 248, 0.28);
-}
-
-.batch-row.is-audio:hover {
-  border-color: rgba(192, 132, 252, 0.32);
+  border-color: rgba(148, 163, 184, 0.26);
 }
 
 .batch-row.is-processing {
-  border-inline-start-color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.34);
   background: rgba(14, 165, 233, 0.08);
 }
 
 .batch-row.is-error {
-  border-inline-start-color: #f87171;
-  border-color: rgba(248, 113, 113, 0.28);
+  border-color: rgba(248, 113, 113, 0.32);
   background: rgba(127, 29, 29, 0.18);
 }
 

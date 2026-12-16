@@ -11,7 +11,6 @@ import { pipeline } from 'node:stream/promises'
 import { Transform, type Readable } from 'node:stream'
 import { nowMs, computeSpeed } from '../utils'
 import { setTimeout as delay } from 'node:timers/promises'
-import { db } from '../db'
 
 interface ChunkInfo {
   index: number
@@ -46,23 +45,7 @@ class DownloadAbortedError extends Error {
   }
 }
 
-let directConnectionsStmt: ReturnType<typeof db.prepare> | null = null
-
-function getNumChunksFromSettings(): number {
-  try {
-    if (!directConnectionsStmt) {
-      directConnectionsStmt = db.prepare('SELECT value FROM settings WHERE key = ?')
-    }
-    const row = directConnectionsStmt.get('directConnections') as { value?: string } | undefined
-    if (row?.value) {
-      const parsed = parseInt(row.value, 10)
-      if (parsed >= 1 && parsed <= 32) return parsed
-    }
-  } catch {
-    return 8
-  }
-  return 8
-}
+const DEFAULT_CHUNKS = 8
 
 export class DirectEngine implements IEngine {
   // Disable keep-alive so destroying the agents on pause/stop tears down sockets immediately.
@@ -85,7 +68,7 @@ export class DirectEngine implements IEngine {
 
     this.failure = null
     this.stopRequested = false
-    this.numChunks = getNumChunksFromSettings()
+    this.numChunks = DEFAULT_CHUNKS
     context?.runtime.abortController?.signal.throwIfAborted()
     const parentSignal = context?.runtime.abortController?.signal
     const onAbort = () => {

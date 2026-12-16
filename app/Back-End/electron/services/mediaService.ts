@@ -545,6 +545,13 @@ export async function probeStreamStartTimes(
   signal?.throwIfAborted()
   await ensureEnginesReady(['ffprobe'])
   signal?.throwIfAborted()
+  const active = new Set<ChildProcessWithoutNullStreams>()
+  const trackParallel = (child: ChildProcessWithoutNullStreams | null) => {
+    if (child) {
+      active.add(child)
+      track?.(child)
+    }
+  }
   const firstPts = async (
     streamSelector: string,
   ): Promise<{ formatStart: number; pts: number | null }> => {
@@ -553,7 +560,7 @@ export async function probeStreamStartTimes(
         '-v',
         'error',
         '-analyzeduration',
-        '30000000',
+        '20000000',
         '-probesize',
         '50000000',
         '-select_streams',
@@ -566,7 +573,7 @@ export async function probeStreamStartTimes(
         'json',
         filePath,
       ],
-      track,
+      trackParallel,
       signal,
     )) as { format?: { start_time?: string }; packets?: { pts_time?: string; dts_time?: string }[] }
     const fmt = Number(data.format?.start_time)
@@ -579,12 +586,16 @@ export async function probeStreamStartTimes(
     }
   }
 
-  const video = await firstPts('v:0')
-  const audio = await firstPts('a:0')
-  return {
-    formatStart: video.formatStart || audio.formatStart,
-    videoStart: video.pts,
-    audioStart: audio.pts,
+  try {
+    const [video, audio] = await Promise.all([firstPts('v:0'), firstPts('a:0')])
+    return {
+      formatStart: video.formatStart || audio.formatStart,
+      videoStart: video.pts,
+      audioStart: audio.pts,
+    }
+  } finally {
+    active.clear()
+    track?.(null)
   }
 }
 
@@ -616,8 +627,8 @@ export async function runMediaProcess(
   const signal = ctx.runtime.abortController?.signal
   signal?.throwIfAborted()
 
-  // Cap total FFmpeg threads to half the host cores (2-4) split 1:2 decode/encode so the UI stays responsive.
-  const budget = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)))
+  // Cap total FFmpeg threads to ~60% of host cores (2-6) split 1:2 decode/encode so encoding stays fast while the UI remains smooth.
+  const budget = Math.max(2, Math.min(6, Math.floor(availableParallelism() * 0.6)))
   const decoderThreads = String(Math.max(1, Math.floor(budget / 3)))
   const encoderThreads = String(Math.max(1, budget - Number(decoderThreads)))
   const proc = spawnOwnedProcess(

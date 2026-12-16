@@ -64,7 +64,23 @@ export async function finalizeDownload({
     ctx.sendUpdate(draft)
   }
 
-  phase('validating')
+  const bounds = trimBounds(task)
+  const trimming = Boolean(task.startTime || task.endTime)
+  const sourceExt = path.extname(source).slice(1).toLowerCase()
+  const needsContainerRemux =
+    (task.targetFormat === 'webm' && sourceExt !== 'webm') ||
+    (task.targetFormat === 'mov' && sourceExt !== 'mov') ||
+    (task.targetFormat === 'mp4' && sourceExt !== 'mp4')
+
+  // Signal processing directly before probing when a trim, container remux, or format conversion is already expected so the stepper never jumps backwards.
+  const initialPhase = trimming
+    ? 'trimming'
+    : needsContainerRemux
+      ? 'merging'
+      : sourceExt && sourceExt !== task.targetFormat
+        ? 'converting'
+        : 'validating'
+  phase(initialPhase)
   const probe = await probeMediaFile(
     source,
     child => {
@@ -74,8 +90,6 @@ export async function finalizeDownload({
   )
   check()
 
-  const bounds = trimBounds(task)
-  const trimming = Boolean(task.startTime || task.endTime)
   const duration = Number(probe.format?.duration)
   let expectedDuration: number | undefined
   let localTrimStart = bounds.start
@@ -139,11 +153,6 @@ export async function finalizeDownload({
   }
 
   let candidate = source
-  const sourceExt = path.extname(source).slice(1).toLowerCase()
-  const needsContainerRemux =
-    (task.targetFormat === 'webm' && sourceExt !== 'webm') ||
-    (task.targetFormat === 'mov' && sourceExt !== 'mov') ||
-    (task.targetFormat === 'mp4' && sourceExt !== 'mp4')
 
   if (
     needsLocalTrim ||

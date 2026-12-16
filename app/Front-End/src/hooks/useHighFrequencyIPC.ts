@@ -116,6 +116,7 @@ const PHASE_CLASSES = [
   'downloading',
   'merging',
   'converting',
+  'validating',
   'completed',
   'error',
   'paused',
@@ -131,13 +132,15 @@ function updateTaskDom(task: DownloadTask): void {
     bar.style.width = `${progress.isIndeterminate ? 100 : (progress.overallProgress ?? 0)}%`
     bar.classList.toggle('indeterminate', progress.isIndeterminate)
     // Collapse granular backend sub-phases onto the CSS classes styled for the progress bar.
-    const target = ['trimming', 'validating', 'finalizing'].includes(progress.phase)
-      ? 'converting'
-      : ['starting', 'preparing'].includes(progress.phase)
-        ? 'downloading'
-        : ['pausing', 'canceled'].includes(progress.phase)
-          ? 'paused'
-          : progress.phase
+    const target = ['validating', 'finalizing'].includes(progress.phase)
+      ? 'validating'
+      : progress.phase === 'trimming'
+        ? 'converting'
+        : ['starting', 'preparing'].includes(progress.phase)
+          ? 'downloading'
+          : ['pausing', 'canceled'].includes(progress.phase)
+            ? 'paused'
+            : progress.phase
     for (const cls of PHASE_CLASSES) bar.classList.toggle(cls, cls === target)
   }
   const percentEl = refs.percentTextRef?.current

@@ -436,6 +436,12 @@ export interface Translations {
   downloads: {
     validating: string
     finalizing: string
+    pipelineAria: string
+    stepPrepare: string
+    stepDownload: string
+    stepTrim: string
+    stepProcess: string
+    stepVerify: string
     pause: string
     resume: string
     cancel: string
