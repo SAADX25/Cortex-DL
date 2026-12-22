@@ -5,21 +5,24 @@
 <h1 align="center">Cortex DL</h1>
 
 <p align="center">
-  Fast, security-hardened Windows desktop downloader for video, audio, local media, and offline AI subtitles.
+  Fast, security-hardened Windows desktop downloader for video, audio, local media, and smart AI subtitles.
 </p>
 
 <p align="center">
   <a href="https://github.com/SAADX25/Cortex-DL/actions/workflows/validation.yml">
-    <img src="https://github.com/SAADX25/Cortex-DL/actions/workflows/validation.yml/badge.svg?branch=master" alt="Build & Validation" />
+    <img src="https://github.com/SAADX25/Cortex-DL/actions/workflows/validation.yml/badge.svg?branch=master" alt="Build &amp; Validation" />
   </a>
   <a href="https://github.com/SAADX25/Cortex-DL/releases/latest">
-    <img src="https://img.shields.io/github/v/release/SAADX25/Cortex-DL" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/SAADX25/Cortex-DL?color=38bdf8&amp;labelColor=0f172a" alt="Latest Release" />
   </a>
-  <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6" alt="Windows x64" />
-  <img src="https://img.shields.io/badge/TypeScript-5.5-3178C6" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Electron-44-47848F" alt="Electron" />
+  <a href="https://github.com/SAADX25/Cortex-DL/releases">
+    <img src="https://img.shields.io/github/downloads/SAADX25/Cortex-DL/total?color=818cf8&amp;labelColor=0f172a" alt="Total Downloads" />
+  </a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-3b82f6?labelColor=0f172a" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/TypeScript-5.5-3178C6?labelColor=0f172a" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Electron-44-22d3ee?labelColor=0f172a" alt="Electron" />
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
+    <img src="https://img.shields.io/badge/license-MIT-22c55e?labelColor=0f172a" alt="MIT License" />
   </a>
 </p>
 
@@ -30,25 +33,23 @@
 </p>
 
 <p align="center">
-  <img src="assets/preview.jpg" alt="Cortex DL Interface Preview" width="860" />
+  <img src="assets/preview-v2.7.jpg" alt="Cortex DL Interface Preview" width="860" />
 </p>
 
 ---
 
 ## Highlights
 
-- **10+ Platforms & Direct Streams:** Dedicated handlers for **YouTube**, **YouTube Music**, **Facebook**, **Instagram**, **Threads**, **Pinterest**, **Reddit**, **X (Twitter)**, **TikTok**, and **Kick**, plus **HLS** playlists and HTTP range downloads.
-- **Precision Quality, Format & Visual Trimming:** Resolution/FPS picker, `MP4`/`MKV`/`MP3` and lossless conversions, frame-accurate visual **Advanced Trimmer**, and concurrent batch/playlist queueing with pause & crash-safe resume.
+- **10+ Platforms & Direct Streams:** Dedicated handlers for **YouTube**, **YouTube Music**, **Facebook**, **Instagram**, **Threads**, **Pinterest**, **Reddit**, **X (Twitter)**, **TikTok**, and **Kick** (including live stream thumbnails & viewer counts), plus **HLS** playlists and multi-connection HTTP downloads.
+- **Precision Quality, Visual Trimming & Live Pipeline:** Resolution/FPS picker, `MP4`/`MKV`/`MP3` and lossless conversions, visual **Advanced Trimmer** (Fast Cut & Exact Cut), concurrent batch/playlist queueing with pause & crash-safe resume, and a live 4-stage progress tracker (`Prepare → Download / Trim → Merge & Process → Verify & Save`).
 - **Encrypted Cookies Vault (Windows DPAPI):** Import `cookies.txt` once to download private or age-restricted links safely—encrypted at rest with OS-level DPAPI and injected via domain-scoped, owner-only ephemeral temp files.
-- **Built-In Media Player & Local Library:** Docked and floating playback over an authenticated local media server, library browsing, and atomic embedded cover-artwork editing with rollback.
-- **Offline AI Subtitle Studio:** Local speech-to-text (`whisper.cpp`) with automatic GPU/CPU selection, offline translation (`llama.cpp`), inline cue editor, `SRT`/`VTT` export, and lossless subtitle muxing.
-- **Bilingual Dark Interface:** Native **English** and **Arabic (`RTL`)** UI engineered for zero-freeze navigation during active downloads.
+- **Built-In Media Player & Local Library:** Upgraded video and audio playback (docked or floating) over an authenticated local media server with external/local subtitle detection, screenshot capture, clickable cover library, and atomic embedded cover-artwork editing with rollback.
+- **Smart AI Subtitle Studio:** Compact local Whisper speech-to-text (`57 MB` / `181 MB` & Large v3) with Speech/Music modes and automatic GPU/CPU selection, fast `0 MB` online or optional offline (`llama.cpp`) translation, inline cue editor, `SRT`/`VTT`/`LRC` export, and lossless video muxing.
+- **Bilingual Dark Obsidian Interface:** Native **English** and **Arabic (`RTL`)** UI engineered for zero-freeze navigation during active downloads.
 
 ---
 
 ## Clean Architecture
-
-Cortex DL enforces strict process isolation and layered boundaries across three top-level code layers inside [`app/`](app):
 
 <p align="center">
   <img src="app/docs/diagrams/01-system.svg" alt="Cortex DL System Architecture" width="860" />
@@ -68,8 +69,9 @@ Cortex-DL/
 │   ├── Front-End/src/        # React views, feature stores, hooks, modular styles/ & platform icons
 │   ├── Back-End/electron/    # Main process, IPC security, download/ repository & finalizer, engines/, services/, subtitles/
 │   ├── Shared/               # Process-agnostic contracts, progress model, cookie vault & platform rules
+│   ├── native/               # Native C++ Windows process supervisor for clean child-process cleanup
 │   ├── scripts/              # SHA-256 engine staging, provenance manifests, license gate & release guards
-│   ├── tests/                # 17 automated test suites (300+ tests) & isolated Electron/UI fixtures
+│   ├── tests/                # 21 automated test suites & isolated Electron/UI fixtures
 │   ├── build/                # Windows NSIS installer & data-preserving upgrade script
 │   └── docs/                 # Full source atlas, 8 SVG architecture diagrams, platforms & dev guides
 ├── .github/workflows/        # Windows CI: typecheck, lint, full tests, installer upgrade & guarded release
@@ -84,8 +86,8 @@ Cortex-DL/
 
 - **Zero-Trust IPC & OS-Level Secret Protection:** Every IPC channel enforces sender validation and strict argument schemas ([`ipcSecurity.ts`](app/Back-End/electron/ipcSecurity.ts)); credentials and cookies are encrypted via Windows DPAPI and scrubbed from diagnostic logs.
 - **Supply-Chain Verified Engines:** Native binaries (`yt-dlp`, `FFmpeg`, `ffprobe`, `Deno`) are pinned by exact version and SHA-256 checksum in [`app/engines.lock.json`](app/engines.lock.json), verified during staging, and checked by an automated license compliance gate ([`license-gate.cjs`](app/scripts/license-gate.cjs)).
-- **Crash-Safe Storage & Atomic Promotion:** Downloads write inside isolated attempt scratch directories and promote atomically after media validation; SQLite history uses write-behind batching and automatic corruption recovery.
-- **Comprehensive Automated Testing & CI:** **17 test suites (300+ tests)** covering download engines, crash recovery, DPAPI cookie scoping, IPC security hardening, SQLite recovery, embedded artwork rollback, offline subtitles, UI layout, and installer upgrades—enforced in [GitHub Actions](.github/workflows/validation.yml).
+- **Crash-Safe Storage, Atomic Promotion & Process Supervision:** Downloads write inside isolated attempt scratch directories and promote atomically after media validation; SQLite history uses write-behind batching and automatic corruption recovery, while a native Windows process supervisor guarantees clean child-process teardown on cancel or exit.
+- **Comprehensive Automated Testing & CI:** **21 automated test suites** covering download engines, crash recovery, playback, DPAPI cookie scoping, IPC security hardening, SQLite recovery, embedded artwork rollback, smart subtitles, UI layout, and installer upgrades—enforced in [GitHub Actions](.github/workflows/validation.yml).
 
 ---
 

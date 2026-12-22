@@ -2,34 +2,36 @@
   <title id="btn-title">Download Cortex DL for Windows</title>
   <desc id="btn-desc">Download the latest Windows x64 installer of Cortex DL from GitHub Releases.</desc>
   <defs>
-    <linearGradient id="btn-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#06b6d4"/>
-      <stop offset="50%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#8b5cf6"/>
+    <linearGradient id="btn-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="52%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#6366f1"/>
     </linearGradient>
-    <linearGradient id="btn-shine" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.04"/>
-      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    <linearGradient id="btn-sheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#0b1120" stop-opacity="0.22"/>
     </linearGradient>
-    <linearGradient id="btn-border" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.9"/>
-      <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.8"/>
+    <linearGradient id="btn-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#93c5fd" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#a5b4fc" stop-opacity="0.7"/>
     </linearGradient>
-    <filter id="btn-shadow" x="-8%" y="-15%" width="116%" height="145%">
-      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#1d4ed8" flood-opacity="0.35"/>
+    <filter id="btn-shadow" x="-10%" y="-18%" width="120%" height="152%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#0b1120" flood-opacity="0.58"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#3b82f6" flood-opacity="0.32"/>
     </filter>
   </defs>
 
   <g filter="url(#btn-shadow)">
-    <rect x="6" y="4" width="308" height="56" rx="16" fill="url(#btn-grad)"/>
-    <rect x="6" y="4" width="308" height="56" rx="16" fill="url(#btn-shine)"/>
-    <rect x="6.75" y="4.75" width="306.5" height="54.5" rx="15.25" fill="none" stroke="url(#btn-border)" stroke-width="1.5"/>
+    <rect x="6" y="4" width="308" height="56" rx="14" fill="url(#btn-bg)"/>
+    <rect x="6" y="4" width="308" height="56" rx="14" fill="url(#btn-sheen)"/>
+    <rect x="6.75" y="4.75" width="306.5" height="54.5" rx="13.25" fill="none" stroke="url(#btn-stroke)" stroke-width="1.2"/>
   </g>
 
-  <circle cx="42" cy="32" r="17" fill="#ffffff" fill-opacity="0.18"/>
-  <path d="M42 22.5 V35.5 M36.8 31.2 L42 36.4 L47.2 31.2 M35.5 40.5 H48.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="22" y="14" width="36" height="36" rx="10" fill="#0b1120" fill-opacity="0.26" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1"/>
+  <path d="M40 22.5 V35.2 M35.2 30.8 L40 35.8 L44.8 30.8 M33.5 40 H46.5" fill="none" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <text x="184" y="29" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff">Download Cortex DL</text>
-  <text x="184" y="48" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#e0f2fe" letter-spacing="0.4">Windows x64  •  Latest Release</text>
+  <text x="184" y="29" text-anchor="middle" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="16.5" font-weight="700" fill="#ffffff" letter-spacing="0.15">Download Cortex DL</text>
+  <text x="184" y="47.5" text-anchor="middle" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#e0f2fe" fill-opacity="0.92" letter-spacing="0.45">Windows x64  •  Latest Release</text>
 </svg>
